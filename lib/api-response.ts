@@ -1,6 +1,16 @@
 import { NextResponse } from 'next/server';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { logger } from './logger';
+
+const uuidSchema = z.string().uuid();
+
+export function parseUuidParam(value: string, label = 'ID'): string {
+  const parsed = uuidSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new AppError(400, 'INVALID_ID', `Invalid ${label} format`);
+  }
+  return parsed.data;
+}
 
 export class AppError extends Error {
   status: number;

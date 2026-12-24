@@ -1,6 +1,18 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import {
+  DndContext,
+  DragEndEvent,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  useDraggable,
+  useDroppable,
+} from '@dnd-kit/core';
+import { CSS } from '@dnd-kit/utilities';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import {
   FolderKanban,
@@ -9,132 +21,346 @@ import {
   Paperclip,
   MessageSquare,
   Search,
-  X,
-  Send,
-  ArrowRight
+  ArrowRight,
+  GripVertical,
+  Trash2,
 } from 'lucide-react';
-import { storageService } from '@/lib/storage';
-import { Task, TaskStatus, Priority, TaskCategory } from '@/types';
+import { apiFetch, queryKeys } from '@/lib/api-client';
+import { useToast } from '@/components/ui/ToastProvider';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { TaskDetailModal } from '@/components/tasks/TaskDetailModal';
+import { ProjectApi, SubjectApi, TaskApi } from '@/types/phase2';
+
+type BoardColumn = 'backlog' | 'todo' | 'in_progress' | 'completed';
+
+const COLUMNS: Array<{ id: BoardColumn; title: string; color: string; bg: string }> = [
+  { id: 'backlog', title: 'Backlog', color: 'bg-text-muted', bg: 'bg-lavender-light/30' },
+  { id: 'todo', title: 'To Do', color: 'bg-accent-blue', bg: 'bg-blueAccent-soft/20' },
+  { id: 'in_progress', title: 'In Progress', color: 'bg-warning', bg: 'bg-[#FEF3D6]/30' },
+  { id: 'completed', title: 'Completed', color: 'bg-success', bg: 'bg-[#E5F5EC]/40' },
+];
+
+function DraggableKanbanCard({
+  task,
+  onSelect,
+  onMoveStatus,
+  getPriorityStyle,
+}: {
+  task: TaskApi;
+  onSelect: () => void;
+  onMoveStatus: (next: BoardColumn, e: React.MouseEvent) => void;
+  getPriorityStyle: (p: TaskApi['priority']) => string;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: task.id,
+    data: { status: task.status },
+  });
+
+  const style = transform
+    ? { transform: CSS.Translate.toString(transform), zIndex: isDragging ? 40 : undefined }
+    : undefined;
+
+  const doneCount = task.checklist.filter((c) => c.completed).length;
+  const totalCheck = task.checklist.length;
+  const attachmentCount = task._count?.attachments ?? task.attachments?.length ?? 0;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      onClick={onSelect}
+      className={`bg-white rounded-2xl p-4 border border-borderBase/80 shadow-soft hover:shadow-card hover:border-primary/40 transition-all cursor-pointer group ${
+        isDragging ? 'opacity-80 ring-2 ring-primary/40' : ''
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            {...listeners}
+            {...attributes}
+            onClick={(e) => e.stopPropagation()}
+            className="p-0.5 text-text-muted hover:text-primary cursor-grab active:cursor-grabbing shrink-0"
+            aria-label="Drag task card"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
+          </button>
+          <span className="text-[10px] font-mono text-text-muted font-bold">
+            #{task.taskNumber}
+          </span>
+        </div>
+        <span
+          className={`text-[10px] px-2 py-0.5 rounded-full font-bold capitalize ${getPriorityStyle(
+            task.priority
+          )}`}
+        >
+          {task.priority}
+        </span>
+      </div>
+
+      <h4 className="text-[13px] font-bold text-text-main group-hover:text-primary transition-colors leading-snug">
+        {task.title}
+      </h4>
+
+      {task.project && (
+        <span className="inline-block mt-2 text-[10px] font-medium px-2 py-0.5 rounded-md bg-lavender-light text-primary truncate max-w-full">
+          {task.project.title}
+        </span>
+      )}
+
+      {totalCheck > 0 && (
+        <div className="mt-3">
+          <div className="flex items-center justify-between text-[10px] text-text-secondary mb-1">
+            <span>Checklist</span>
+            <span className="font-bold">
+              {doneCount}/{totalCheck}
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full bg-lavender-light overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-full transition-all duration-300"
+              style={{ width: `${Math.round((doneCount / totalCheck) * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3.5 pt-2.5 border-t border-borderBase/50 flex items-center justify-between">
+        <div className="flex items-center gap-2.5 text-[11px] text-text-muted">
+          {task.comments.length > 0 && (
+            <span className="flex items-center gap-1">
+              <MessageSquare className="w-3 h-3" />
+              {task.comments.length}
+            </span>
+          )}
+          {attachmentCount > 0 && (
+            <span className="flex items-center gap-1">
+              <Paperclip className="w-3 h-3" />
+              {attachmentCount}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          {task.status === 'backlog' && (
+            <button
+              type="button"
+              onClick={(e) => onMoveStatus('todo', e)}
+              className="text-[10px] font-bold text-primary hover:bg-lavender px-2 py-0.5 rounded-md inline-flex items-center gap-0.5"
+            >
+              To Do <ArrowRight className="w-2.5 h-2.5" />
+            </button>
+          )}
+          {task.status === 'todo' && (
+            <button
+              type="button"
+              onClick={(e) => onMoveStatus('in_progress', e)}
+              className="text-[10px] font-bold text-primary hover:bg-lavender px-2 py-0.5 rounded-md inline-flex items-center gap-0.5"
+            >
+              Start <ArrowRight className="w-2.5 h-2.5" />
+            </button>
+          )}
+          {task.status === 'in_progress' && (
+            <button
+              type="button"
+              onClick={(e) => onMoveStatus('completed', e)}
+              className="text-[10px] font-bold text-success hover:bg-[#E5F5EC] px-2 py-0.5 rounded-md inline-flex items-center gap-0.5"
+            >
+              Done <CheckCircle2 className="w-2.5 h-2.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DroppableKanbanColumn({
+  col,
+  tasks,
+  children,
+}: {
+  col: { id: BoardColumn; title: string; color: string; bg: string };
+  tasks: TaskApi[];
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: col.id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`rounded-2xl p-4 ${col.bg} border flex flex-col min-h-[420px] transition-colors ${
+        isOver ? 'border-primary ring-2 ring-primary/20' : 'border-borderBase/60'
+      }`}
+    >
+      <div className="flex items-center justify-between mb-3.5 px-1">
+        <div className="flex items-center gap-2">
+          <span className={`w-2.5 h-2.5 rounded-full ${col.color}`} />
+          <h3 className="text-[14px] font-bold text-text-main">{col.title}</h3>
+        </div>
+        <span className="text-[11px] font-bold text-text-secondary bg-white px-2 py-0.5 rounded-full border border-borderBase">
+          {tasks.length}
+        </span>
+      </div>
+      <div className="space-y-3 flex-1">{children}</div>
+    </div>
+  );
+}
 
 export default function ProjectsPage() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [filterProject, setFilterProject] = useState<string>('all');
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [filterProjectId, setFilterProjectId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [showAddModal, setShowAddModal] = useState(false);
-  
-  // Add task state
+  const [showAddTaskModal, setShowAddTaskModal] = useState(false);
+  const [showAddProjectModal, setShowAddProjectModal] = useState(false);
+  const [deleteProjectId, setDeleteProjectId] = useState<string | null>(null);
+
+  // Project form
+  const [projTitle, setProjTitle] = useState('');
+  const [projCategory, setProjCategory] = useState('Academic');
+  const [projDescription, setProjDescription] = useState('');
+
+  // Task form
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
-  const [newProject, setNewProject] = useState('Uni-Verse Cloud');
-  const [newCategory, setNewCategory] = useState<TaskCategory>('Projects');
-  const [newPriority, setNewPriority] = useState<Priority>('medium');
-  const [newStatus, setNewStatus] = useState<TaskStatus>('todo');
-  const [newDueDate, setNewDueDate] = useState('2026-10-20');
+  const [newProjectId, setNewProjectId] = useState('');
+  const [newCategory, setNewCategory] = useState<TaskApi['category']>('projects');
+  const [newPriority, setNewPriority] = useState<TaskApi['priority']>('medium');
+  const [newStatus, setNewStatus] = useState<BoardColumn>('todo');
+  const [newDueDate, setNewDueDate] = useState(() => new Date().toISOString().slice(0, 10));
 
-  // Comment input state
-  const [newCommentText, setNewCommentText] = useState('');
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor)
+  );
 
-  const loadData = () => {
-    const allTasks = storageService.getTasks();
-    setTasks(allTasks);
-    // keep selectedTask updated if open
-    if (selectedTask) {
-      const updatedSelected = allTasks.find(t => t.id === selectedTask.id);
-      if (updatedSelected) setSelectedTask(updatedSelected);
+  const { data: projectsData } = useQuery({
+    queryKey: queryKeys.projects,
+    queryFn: () => apiFetch<{ projects: ProjectApi[] }>('/api/v1/projects'),
+  });
+
+  const { data: subjectsData } = useQuery({
+    queryKey: queryKeys.subjects,
+    queryFn: () => apiFetch<{ subjects: SubjectApi[] }>('/api/v1/subjects'),
+  });
+
+  const { data: tasksData, isLoading } = useQuery({
+    queryKey: queryKeys.tasks(`board:${filterProjectId}`),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filterProjectId !== 'all') params.set('projectId', filterProjectId);
+      return apiFetch<{ tasks: TaskApi[] }>(`/api/v1/tasks?${params.toString()}`);
+    },
+  });
+
+  const projects = projectsData?.projects ?? [];
+  const subjects = subjectsData?.subjects ?? [];
+  const tasks = tasksData?.tasks ?? [];
+  const selectedTask = tasks.find((t) => t.id === selectedTaskId) ?? null;
+
+  const invalidateAll = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardSummary }),
+    ]);
+  };
+
+  const createProjectMutation = useMutation({
+    mutationFn: (payload: { title: string; category: string; description: string }) =>
+      apiFetch('/api/v1/projects', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: async () => {
+      await invalidateAll();
+      setProjTitle('');
+      setProjDescription('');
+      setShowAddProjectModal(false);
+      toast({ title: 'Project created', variant: 'success' });
+    },
+    onError: (err) => {
+      toast({
+        title: 'Could not create project',
+        description: err instanceof Error ? err.message : 'Check project title',
+        variant: 'error',
+      });
+    },
+  });
+
+  const deleteProjectMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/v1/projects/${id}`, { method: 'DELETE' }),
+    onSuccess: async () => {
+      if (filterProjectId === deleteProjectId) setFilterProjectId('all');
+      await invalidateAll();
+      toast({ title: 'Project removed', variant: 'info' });
+    },
+  });
+
+  const moveTaskMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: BoardColumn }) =>
+      apiFetch(`/api/v1/tasks/${id}/move`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: invalidateAll,
+  });
+
+  const createTaskMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiFetch('/api/v1/tasks', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: async () => {
+      await invalidateAll();
+      setNewTitle('');
+      setNewDescription('');
+      setShowAddTaskModal(false);
+      toast({ title: 'Card added to Kanban board', variant: 'success' });
+    },
+    onError: (err) => {
+      toast({
+        title: 'Failed to create card',
+        description: err instanceof Error ? err.message : 'Please try again',
+        variant: 'error',
+      });
+    },
+  });
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over) return;
+    const taskId = String(active.id);
+    const targetCol = String(over.id) as BoardColumn;
+    const currentTask = tasks.find((t) => t.id === taskId);
+    if (!currentTask || currentTask.status === targetCol) return;
+    moveTaskMutation.mutate({ id: taskId, status: targetCol });
+  };
+
+  const getPriorityStyle = (p: TaskApi['priority']) => {
+    switch (p) {
+      case 'high':
+        return 'bg-pinkAccent-soft text-pinkAccent-dark';
+      case 'medium':
+        return 'bg-[#FEF3D6] text-[#B87A1E]';
+      case 'low':
+        return 'bg-blueAccent-soft text-blueAccent-dark';
     }
   };
 
-  useEffect(() => {
-    loadData();
-    const handleSync = () => loadData();
-    window.addEventListener('dayflow-sync', handleSync);
-    return () => window.removeEventListener('dayflow-sync', handleSync);
-  }, []);
-
-  const handleStatusChange = (taskId: string, nextStatus: TaskStatus, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    storageService.updateTaskStatus(taskId, nextStatus);
-    loadData();
-  };
-
-  const handleAddTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    storageService.addTask({
-      title: newTitle,
-      description: newDescription,
-      project: newProject,
-      category: newCategory,
-      priority: newPriority,
-      status: newStatus,
-      dueDate: newDueDate,
-      checklist: [
-        { id: `c-${Date.now()}-1`, text: 'Initial specifications and design', completed: true },
-        { id: `c-${Date.now()}-2`, text: 'Core implementation and testing', completed: false }
-      ],
-      comments: [],
-      assignees: [
-        { name: 'Prashant', avatar: '/avatars/regular/avatar-01.jpg' }
-      ],
-      attachmentsCount: 1
-    });
-    setNewTitle('');
-    setNewDescription('');
-    setShowAddModal(false);
-    loadData();
-  };
-
-  const handleAddComment = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTask || !newCommentText.trim()) return;
-    const updated = {
-      ...selectedTask,
-      comments: [
-        ...selectedTask.comments,
-        {
-          id: `cm-${Date.now()}`,
-          author: 'Prashant Kumar',
-          avatar: '/avatars/regular/avatar-01.jpg',
-          text: newCommentText,
-          date: 'Just now'
-        }
-      ]
-    };
-    storageService.updateTask(updated);
-    setSelectedTask(updated);
-    setNewCommentText('');
-    loadData();
-  };
-
-  const handleToggleChecklist = (checkId: string) => {
-    if (!selectedTask) return;
-    const updatedChecklist = selectedTask.checklist.map(c =>
-      c.id === checkId ? { ...c, completed: !c.completed } : c
-    );
-    const updated = { ...selectedTask, checklist: updatedChecklist };
-    storageService.updateTask(updated);
-    setSelectedTask(updated);
-    loadData();
-  };
-
-  const columns: { id: TaskStatus; title: string; countColor: string }[] = [
-    { id: 'backlog', title: 'Backlog', countColor: 'bg-lavender text-primary' },
-    { id: 'todo', title: 'To Do', countColor: 'bg-blueAccent-soft text-accent-blue' },
-    { id: 'in-progress', title: 'In Progress', countColor: 'bg-[#FEF3D6] text-[#B87A1E]' },
-    { id: 'completed', title: 'Completed', countColor: 'bg-[#E5F5EC] text-success' },
-  ];
-
-  const filteredTasks = tasks.filter(t => {
-    const matchesProject = filterProject === 'all' || t.project === filterProject;
-    const matchesSearch =
-      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.description.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesProject && matchesSearch;
+  const visibleTasks = tasks.filter((t) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
   });
 
   return (
-    <DashboardLayout showRightPanel={false}>
+    <DashboardLayout>
       <div className="space-y-6 animate-fade-in pb-10">
         {/* Header */}
         <div className="bg-white rounded-2xl md:rounded-[26px] p-6 border border-borderBase/80 shadow-soft flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -144,374 +370,235 @@ export default function ProjectsPage() {
                 <FolderKanban className="w-5 h-5" />
               </span>
               <h1 className="text-xl md:text-2xl font-extrabold text-text-main">
-                Project Kanban Board
+                Projects &amp; Kanban Board
               </h1>
             </div>
             <p className="text-[13px] text-text-secondary">
-              Organize sprints, track project deliverables, and manage subtasks.
+              Organize milestones across projects and drag cards smoothly between workflow columns.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Search */}
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-2.5 text-text-muted" />
-              <input
-                type="text"
-                placeholder="Filter tasks..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-3.5 py-2 rounded-xl border border-borderBase text-[12px] bg-lavender-light/40 focus:outline-none focus:ring-2 focus:ring-primary/20 w-44"
-              />
-            </div>
-
-            {/* Filter by Project */}
-            <select
-              value={filterProject}
-              onChange={(e) => setFilterProject(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-borderBase text-[12px] bg-white text-text-main focus:outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="all">All Projects</option>
-              <option value="Uni-Verse Cloud">Uni-Verse Cloud</option>
-              <option value="Academic Core">Academic Core</option>
-              <option value="AI Research">AI Research</option>
-              <option value="Health & Wellness">Health & Wellness</option>
-            </select>
-
+          <div className="flex items-center gap-2.5 flex-wrap">
             <button
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-[12px] font-bold shadow-soft hover:bg-primary-hover transition-all"
+              type="button"
+              onClick={() => setShowAddProjectModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-lavender text-primary text-[12px] font-bold hover:bg-primary hover:text-white transition-all"
             >
               <Plus className="w-4 h-4" />
-              <span>New Task</span>
+              <span>New Project</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNewProjectId(filterProjectId !== 'all' ? filterProjectId : projects[0]?.id || '');
+                setShowAddTaskModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary text-white text-[13px] font-bold shadow-soft hover:bg-primary-hover transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Task Card</span>
             </button>
           </div>
         </div>
 
-        {/* Kanban Columns Grid (Directly inspired by Reference 1) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
-          {columns.map((col) => {
-            const colTasks = filteredTasks.filter((t) => t.status === col.id);
-            return (
-              <div
-                key={col.id}
-                className="bg-[#FAFAFC] rounded-2xl p-4 border border-borderBase/80 flex flex-col min-h-[500px]"
-              >
-                {/* Column Header */}
-                <div className="flex items-center justify-between pb-3 mb-3 border-b border-borderBase/60">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-[14px] font-bold text-text-main">{col.title}</h3>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${col.countColor}`}
-                    >
-                      {colTasks.length}
-                    </span>
-                  </div>
-
+        {/* Project Summary Strips & Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setFilterProjectId('all')}
+              className={`px-3.5 py-1.5 rounded-xl text-[12px] font-bold transition-all ${
+                filterProjectId === 'all'
+                  ? 'bg-primary text-white shadow-soft'
+                  : 'bg-white border border-borderBase text-text-secondary hover:text-text-main'
+              }`}
+            >
+              All Projects ({projects.length})
+            </button>
+            {projects.map((proj) => (
+              <div key={proj.id} className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setFilterProjectId(proj.id)}
+                  className={`px-3.5 py-1.5 rounded-xl text-[12px] font-bold transition-all inline-flex items-center gap-2 ${
+                    filterProjectId === proj.id
+                      ? 'bg-primary text-white shadow-soft'
+                      : 'bg-white border border-borderBase text-text-secondary hover:text-text-main'
+                  }`}
+                >
+                  <span>{proj.title}</span>
+                  <span className="text-[10px] opacity-80">{proj.progressPct}%</span>
+                </button>
+                {filterProjectId === proj.id && (
                   <button
-                    onClick={() => {
-                      setNewStatus(col.id);
-                      setShowAddModal(true);
-                    }}
-                    className="p-1 rounded-lg text-text-muted hover:text-primary hover:bg-lavender transition-colors"
+                    type="button"
+                    onClick={() => setDeleteProjectId(proj.id)}
+                    className="p-1.5 rounded-lg text-text-muted hover:text-pinkAccent-dark bg-white border border-borderBase"
+                    title="Delete project"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
-                </div>
-
-                {/* Tasks Container */}
-                <div className="space-y-3 flex-1">
-                  {colTasks.map((task) => {
-                    const completedChecklistCount = task.checklist.filter((c) => c.completed).length;
-                    return (
-                      <div
-                        key={task.id}
-                        onClick={() => setSelectedTask(task)}
-                        className="bg-white rounded-2xl p-4 border border-borderBase/80 shadow-soft hover:shadow-card hover:-translate-y-0.5 transition-all cursor-pointer group"
-                      >
-                        {/* Task Number & Project Badge (Ref 1 style `#53 Load-Up`) */}
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-blueAccent-soft/70 text-accent-blue">
-                            #{task.taskNumber} {task.title.split(' ')[0]}
-                          </span>
-
-                          <span
-                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase ${
-                              task.priority === 'high'
-                                ? 'bg-pinkAccent-soft text-pinkAccent-dark'
-                                : task.priority === 'medium'
-                                ? 'bg-[#FEF3D6] text-[#B87A1E]'
-                                : 'bg-lavender text-primary'
-                            }`}
-                          >
-                            {task.priority}
-                          </span>
-                        </div>
-
-                        <h4 className="text-[13px] font-bold text-text-main line-clamp-1 group-hover:text-primary transition-colors">
-                          {task.title}
-                        </h4>
-                        <p className="text-[11px] text-text-secondary mt-1 line-clamp-2 leading-relaxed">
-                          {task.description}
-                        </p>
-
-                        {/* Checklist Counter & Due Date (Ref 1) */}
-                        <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-borderBase/60 text-[11px] text-text-secondary">
-                          <div className="flex items-center gap-3">
-                            <span className="flex items-center gap-1 font-medium text-text-main">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
-                              {completedChecklistCount}/{task.checklist.length}
-                            </span>
-                            {task.attachmentsCount ? (
-                              <span className="flex items-center gap-0.5 text-text-muted">
-                                <Paperclip className="w-3 h-3" />
-                                {task.attachmentsCount}
-                              </span>
-                            ) : null}
-                          </div>
-
-                          <span className="text-[10px] font-medium text-text-muted">
-                            {task.dueDate}
-                          </span>
-                        </div>
-
-                        {/* Column Quick Mover Controls */}
-                        <div className="mt-2.5 pt-2 flex items-center justify-between border-t border-borderBase/40">
-                          {/* Assignees */}
-                          <div className="flex items-center -space-x-1.5">
-                            {(task.assignees || []).map((a, i) => (
-                              <img
-                                key={i}
-                                src={a.avatar}
-                                alt={a.name}
-                                className="w-5 h-5 rounded-full ring-2 ring-white object-cover"
-                              />
-                            ))}
-                          </div>
-
-                          {/* Quick move forward button */}
-                          {col.id !== 'completed' && (
-                            <button
-                              onClick={(e) => {
-                                const nextCol: Record<TaskStatus, TaskStatus> = {
-                                  backlog: 'todo',
-                                  todo: 'in-progress',
-                                  'in-progress': 'completed',
-                                  completed: 'completed'
-                                };
-                                handleStatusChange(task.id, nextCol[col.id], e);
-                              }}
-                              className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-lavender text-primary hover:bg-primary hover:text-white transition-colors flex items-center gap-1"
-                              title="Move to next stage"
-                            >
-                              <span>Next</span>
-                              <ArrowRight className="w-2.5 h-2.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Add Card pill button (Reference 1) */}
-                  <button
-                    onClick={() => {
-                      setNewStatus(col.id);
-                      setShowAddModal(true);
-                    }}
-                    className="w-full py-2.5 rounded-2xl border-2 border-dashed border-borderBase/80 hover:border-primary/50 text-[12px] font-bold text-text-secondary hover:text-primary transition-all flex items-center justify-center gap-1.5 bg-white/60"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Card</span>
-                  </button>
-                </div>
+                )}
               </div>
-            );
-          })}
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 absolute left-3 top-2.5 text-text-muted" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search cards..."
+              className="w-full pl-9 pr-3 py-2 rounded-2xl bg-white border border-borderBase text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-soft"
+            />
+          </div>
         </div>
 
-        {/* Task Detail Modal / Panel (Inspired by Reference 1 & Section 12) */}
-        {selectedTask && (
-          <div className="fixed inset-0 z-50 bg-text-main/20 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl md:rounded-[28px] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 shadow-float border border-borderBase animate-fade-in space-y-5">
-              {/* Top Header */}
-              <div className="flex items-start justify-between pb-4 border-b border-borderBase/60">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-blueAccent-soft text-accent-blue">
-                      #{selectedTask.taskNumber}
-                    </span>
-                    <span className="text-[11px] font-semibold text-text-secondary">
-                      {selectedTask.project}
-                    </span>
-                  </div>
-                  <h2 className="text-xl font-extrabold text-text-main">
-                    {selectedTask.title}
-                  </h2>
-                </div>
+        {/* Drag-and-Drop Kanban Columns */}
+        {isLoading ? (
+          <div className="bg-white rounded-2xl p-10 text-center text-[13px] text-text-secondary border border-borderBase/80">
+            Loading Kanban board...
+          </div>
+        ) : (
+          <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+              {COLUMNS.map((col) => {
+                const colTasks = visibleTasks.filter((t) => t.status === col.id);
+                return (
+                  <DroppableKanbanColumn key={col.id} col={col} tasks={colTasks}>
+                    {colTasks.map((task) => (
+                      <DraggableKanbanCard
+                        key={task.id}
+                        task={task}
+                        onSelect={() => setSelectedTaskId(task.id)}
+                        onMoveStatus={(next, e) => {
+                          e.stopPropagation();
+                          moveTaskMutation.mutate({ id: task.id, status: next });
+                        }}
+                        getPriorityStyle={getPriorityStyle}
+                      />
+                    ))}
 
-                <button
-                  onClick={() => setSelectedTask(null)}
-                  className="p-1.5 rounded-xl hover:bg-lavender text-text-secondary transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Status & Priority Row */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-lavender-light/50 p-3.5 rounded-2xl">
-                <div>
-                  <span className="text-[10px] text-text-secondary font-bold uppercase block mb-1">
-                    Status
-                  </span>
-                  <select
-                    value={selectedTask.status}
-                    onChange={(e) => {
-                      const next = e.target.value as TaskStatus;
-                      handleStatusChange(selectedTask.id, next);
-                      setSelectedTask({ ...selectedTask, status: next });
-                    }}
-                    className="text-[12px] font-bold rounded-lg border border-borderBase px-2 py-1 bg-white text-text-main"
-                  >
-                    <option value="backlog">Backlog</option>
-                    <option value="todo">To Do</option>
-                    <option value="in-progress">In Progress</option>
-                    <option value="completed">Completed</option>
-                  </select>
-                </div>
-
-                <div>
-                  <span className="text-[10px] text-text-secondary font-bold uppercase block mb-1">
-                    Priority
-                  </span>
-                  <span
-                    className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-md capitalize ${
-                      selectedTask.priority === 'high'
-                        ? 'bg-pinkAccent-soft text-pinkAccent-dark'
-                        : selectedTask.priority === 'medium'
-                        ? 'bg-[#FEF3D6] text-[#B87A1E]'
-                        : 'bg-lavender text-primary'
-                    }`}
-                  >
-                    {selectedTask.priority}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-[10px] text-text-secondary font-bold uppercase block mb-1">
-                    Due Date
-                  </span>
-                  <span className="text-[12px] font-semibold text-text-main">
-                    {selectedTask.dueDate}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-[10px] text-text-secondary font-bold uppercase block mb-1">
-                    Category
-                  </span>
-                  <span className="text-[12px] font-semibold text-text-main">
-                    {selectedTask.category}
-                  </span>
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <h4 className="text-[13px] font-bold text-text-main mb-1.5">Description</h4>
-                <p className="text-[13px] text-text-secondary leading-relaxed bg-white p-3 rounded-xl border border-borderBase/60">
-                  {selectedTask.description}
-                </p>
-              </div>
-
-              {/* Checklist Section */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-[13px] font-bold text-text-main">Subtasks Checklist</h4>
-                  <span className="text-[11px] text-text-secondary font-medium">
-                    {selectedTask.checklist.filter((c) => c.completed).length} of{' '}
-                    {selectedTask.checklist.length} done
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {selectedTask.checklist.map((c) => (
-                    <div
-                      key={c.id}
-                      onClick={() => handleToggleChecklist(c.id)}
-                      className="flex items-center gap-2.5 p-2.5 rounded-xl border border-borderBase hover:bg-lavender-light/40 cursor-pointer transition-colors"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewStatus(col.id);
+                        setNewProjectId(
+                          filterProjectId !== 'all' ? filterProjectId : projects[0]?.id || ''
+                        );
+                        setShowAddTaskModal(true);
+                      }}
+                      className="w-full py-2.5 rounded-xl border border-dashed border-borderBase text-[12px] font-semibold text-text-secondary hover:text-primary hover:border-primary/40 hover:bg-white transition-all flex items-center justify-center gap-1"
                     >
-                      <input
-                        type="checkbox"
-                        checked={c.completed}
-                        onChange={() => {}}
-                        className="rounded text-primary focus:ring-primary w-4 h-4 cursor-pointer"
-                      />
-                      <span
-                        className={`text-[12px] font-medium ${
-                          c.completed ? 'line-through text-text-muted' : 'text-text-main'
-                        }`}
-                      >
-                        {c.text}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Card</span>
+                    </button>
+                  </DroppableKanbanColumn>
+                );
+              })}
+            </div>
+          </DndContext>
+        )}
 
-              {/* Comments Section */}
-              <div className="pt-2 border-t border-borderBase/60">
-                <h4 className="text-[13px] font-bold text-text-main mb-3 flex items-center gap-1.5">
-                  <MessageSquare className="w-4 h-4 text-primary" />
-                  <span>Discussion & Activity ({selectedTask.comments.length})</span>
-                </h4>
-
-                <div className="space-y-3 max-h-44 overflow-y-auto pr-1 mb-3">
-                  {selectedTask.comments.map((cm) => (
-                    <div key={cm.id} className="flex items-start gap-2.5 bg-lavender-light/30 p-2.5 rounded-xl">
-                      <img
-                        src={cm.avatar}
-                        alt={cm.author}
-                        className="w-7 h-7 rounded-full object-cover shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[12px] font-bold text-text-main">{cm.author}</span>
-                          <span className="text-[10px] text-text-muted">{cm.date}</span>
-                        </div>
-                        <p className="text-[12px] text-text-secondary mt-0.5">{cm.text}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <form onSubmit={handleAddComment} className="flex items-center gap-2">
+        {/* Create Project Modal */}
+        {showAddProjectModal && (
+          <div className="fixed inset-0 z-50 bg-text-main/25 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-[26px] max-w-md w-full p-6 shadow-float border border-borderBase animate-fade-in">
+              <h3 className="text-[16px] font-bold text-text-main mb-4">Create New Project</h3>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!projTitle.trim()) return;
+                  createProjectMutation.mutate({
+                    title: projTitle.trim(),
+                    category: projCategory.trim() || 'Academic',
+                    description: projDescription,
+                  });
+                }}
+                className="space-y-3.5"
+              >
+                <div>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block mb-1">
+                    Project Name
+                  </label>
                   <input
                     type="text"
-                    value={newCommentText}
-                    onChange={(e) => setNewCommentText(e.target.value)}
-                    placeholder="Write a comment or note..."
-                    className="flex-1 px-3.5 py-2 rounded-xl border border-borderBase text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    required
+                    value={projTitle}
+                    onChange={(e) => setProjTitle(e.target.value)}
+                    placeholder="e.g. Autonomous Drone Lab"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-borderBase text-[13px]"
                   />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block mb-1">
+                    Category
+                  </label>
+                  <input
+                    type="text"
+                    value={projCategory}
+                    onChange={(e) => setProjCategory(e.target.value)}
+                    placeholder="Research / Engineering / Coursework"
+                    className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[13px]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={projDescription}
+                    onChange={(e) => setProjDescription(e.target.value)}
+                    placeholder="Scope, goals, and deliverables..."
+                    className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[13px]"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddProjectModal(false)}
+                    className="px-4 py-2 rounded-xl text-[12px] font-semibold text-text-secondary hover:bg-lavender"
+                  >
+                    Cancel
+                  </button>
                   <button
                     type="submit"
-                    className="p-2.5 rounded-xl bg-primary text-white hover:bg-primary-hover shadow-soft transition-colors"
+                    disabled={createProjectMutation.isPending}
+                    className="px-5 py-2 rounded-xl bg-primary text-white text-[12px] font-bold"
                   >
-                    <Send className="w-4 h-4" />
+                    {createProjectMutation.isPending ? 'Saving...' : 'Create Project'}
                   </button>
-                </form>
-              </div>
+                </div>
+              </form>
             </div>
           </div>
         )}
 
-        {/* Modal: Add Task */}
-        {showAddModal && (
-          <div className="fixed inset-0 z-50 bg-text-main/20 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-float border border-borderBase animate-fade-in">
-              <h3 className="text-[16px] font-bold text-text-main mb-4">Create New Task</h3>
-              <form onSubmit={handleAddTask} className="space-y-3.5">
+        {/* Create Task Card Modal */}
+        {showAddTaskModal && (
+          <div className="fixed inset-0 z-50 bg-text-main/25 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-[26px] max-w-md w-full p-6 shadow-float border border-borderBase animate-fade-in">
+              <h3 className="text-[16px] font-bold text-text-main mb-4">Add Task to Board</h3>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newTitle.trim()) return;
+                  createTaskMutation.mutate({
+                    title: newTitle.trim(),
+                    description: newDescription,
+                    projectId: newProjectId || null,
+                    category: newCategory,
+                    priority: newPriority,
+                    status: newStatus,
+                    dueAt: newDueDate ? new Date(`${newDueDate}T12:00:00Z`).toISOString() : null,
+                  });
+                }}
+                className="space-y-3.5"
+              >
                 <div>
-                  <label className="text-[12px] font-semibold text-text-secondary block mb-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block mb-1">
                     Task Title
                   </label>
                   <input
@@ -519,62 +606,64 @@ export default function ProjectsPage() {
                     required
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="e.g. Implement OAuth Flow"
-                    className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    placeholder="e.g. Build REST API Endpoints"
+                    className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[13px]"
                   />
                 </div>
-
                 <div>
-                  <label className="text-[12px] font-semibold text-text-secondary block mb-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block mb-1">
                     Description
                   </label>
                   <textarea
                     rows={2}
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
-                    placeholder="Add key details and context..."
-                    className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    placeholder="Requirements..."
+                    className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[13px]"
                   />
                 </div>
-
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[12px] font-semibold text-text-secondary block mb-1">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block mb-1">
                       Project
                     </label>
-                    <input
-                      type="text"
-                      value={newProject}
-                      onChange={(e) => setNewProject(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    />
+                    <select
+                      value={newProjectId}
+                      onChange={(e) => setNewProjectId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-borderBase text-[12px] bg-white"
+                    >
+                      <option value="">Standalone</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-
                   <div>
-                    <label className="text-[12px] font-semibold text-text-secondary block mb-1">
-                      Category
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block mb-1">
+                      Column
                     </label>
                     <select
-                      value={newCategory}
-                      onChange={(e) => setNewCategory(e.target.value as TaskCategory)}
-                      className="w-full px-3.5 py-2 rounded-xl border border-borderBase text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/20 bg-white"
+                      value={newStatus}
+                      onChange={(e) => setNewStatus(e.target.value as BoardColumn)}
+                      className="w-full px-3 py-2 rounded-xl border border-borderBase text-[12px] bg-white"
                     >
-                      <option value="Projects">Projects</option>
-                      <option value="Study">Study</option>
-                      <option value="Personal">Personal</option>
-                      <option value="Exercise">Exercise</option>
+                      <option value="backlog">Backlog</option>
+                      <option value="todo">To Do</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="completed">Completed</option>
                     </select>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="text-[11px] font-semibold text-text-secondary block mb-1">
                       Priority
                     </label>
                     <select
                       value={newPriority}
-                      onChange={(e) => setNewPriority(e.target.value as Priority)}
+                      onChange={(e) => setNewPriority(e.target.value as any)}
                       className="w-full px-2.5 py-2 rounded-xl border border-borderBase text-[12px] bg-white"
                     >
                       <option value="high">High</option>
@@ -582,23 +671,21 @@ export default function ProjectsPage() {
                       <option value="low">Low</option>
                     </select>
                   </div>
-
                   <div>
                     <label className="text-[11px] font-semibold text-text-secondary block mb-1">
-                      Initial Status
+                      Category
                     </label>
                     <select
-                      value={newStatus}
-                      onChange={(e) => setNewStatus(e.target.value as TaskStatus)}
+                      value={newCategory}
+                      onChange={(e) => setNewCategory(e.target.value as any)}
                       className="w-full px-2.5 py-2 rounded-xl border border-borderBase text-[12px] bg-white"
                     >
-                      <option value="backlog">Backlog</option>
-                      <option value="todo">To Do</option>
-                      <option value="in-progress">In Progress</option>
-                      <option value="completed">Completed</option>
+                      <option value="projects">Projects</option>
+                      <option value="study">Study</option>
+                      <option value="personal">Personal</option>
+                      <option value="exercise">Exercise</option>
                     </select>
                   </div>
-
                   <div>
                     <label className="text-[11px] font-semibold text-text-secondary block mb-1">
                       Due Date
@@ -607,7 +694,7 @@ export default function ProjectsPage() {
                       type="date"
                       value={newDueDate}
                       onChange={(e) => setNewDueDate(e.target.value)}
-                      className="w-full px-2 py-2 rounded-xl border border-borderBase text-[11px]"
+                      className="w-full px-2 py-2 rounded-xl border border-borderBase text-[12px]"
                     />
                   </div>
                 </div>
@@ -615,22 +702,46 @@ export default function ProjectsPage() {
                 <div className="flex items-center justify-end gap-2 pt-3">
                   <button
                     type="button"
-                    onClick={() => setShowAddModal(false)}
-                    className="px-4 py-2 rounded-xl text-[12px] font-medium text-text-secondary hover:bg-lavender"
+                    onClick={() => setShowAddTaskModal(false)}
+                    className="px-4 py-2 rounded-xl text-[12px] font-semibold text-text-secondary hover:bg-lavender"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
+                    disabled={createTaskMutation.isPending}
                     className="px-5 py-2 rounded-xl bg-primary text-white text-[12px] font-bold shadow-soft hover:bg-primary-hover"
                   >
-                    Add Task
+                    {createTaskMutation.isPending ? 'Adding...' : 'Add Card'}
                   </button>
                 </div>
               </form>
             </div>
           </div>
         )}
+
+        <TaskDetailModal
+          task={selectedTask}
+          projects={projects}
+          subjects={subjects}
+          onClose={() => setSelectedTaskId(null)}
+        />
+
+        <ConfirmDialog
+          open={Boolean(deleteProjectId)}
+          onOpenChange={(open) => {
+            if (!open) setDeleteProjectId(null);
+          }}
+          title="Delete Project"
+          description="Delete this project container? Tasks previously assigned to it will remain as standalone tasks."
+          confirmLabel="Delete Project"
+          onConfirm={() => {
+            if (deleteProjectId) {
+              deleteProjectMutation.mutate(deleteProjectId);
+              setDeleteProjectId(null);
+            }
+          }}
+        />
       </div>
     </DashboardLayout>
   );

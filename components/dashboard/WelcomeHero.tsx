@@ -1,25 +1,44 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { CloudRain, CheckCircle2, Clock, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { CalendarClock, CheckCircle2, Clock, MapPin, Sparkles, ArrowRight } from 'lucide-react';
 import { formatTimeGreeting, getCurrentTimeFormatted } from '@/lib/utils';
 import { HeroTendingIllustration } from '../illustrations/Illustrations';
+
+interface NextUpInfo {
+  event: {
+    id: string;
+    title: string;
+    startsAt: string;
+    locationRoom?: string | null;
+    category?: string;
+  } | null;
+  deadline: {
+    id: string;
+    title: string;
+    dueAt: string;
+    priority: string;
+  } | null;
+}
 
 interface WelcomeHeroProps {
   completedTasksCount: number;
   remainingTasksCount: number;
   studyHoursToday: string;
   userName?: string;
+  nextUp?: NextUpInfo;
 }
 
 export function WelcomeHero({
   completedTasksCount,
   remainingTasksCount,
-  studyHoursToday = '2h 30m',
-  userName = 'Prashant'
+  studyHoursToday = '0h',
+  userName = 'Student',
+  nextUp,
 }: WelcomeHeroProps) {
-  const [timeStr, setTimeStr] = useState<string>('10.29 am');
-  const [greetingInfo, setGreetingInfo] = useState({ greeting: 'Good morning', icon: '🌅' });
+  const [timeStr, setTimeStr] = useState<string>(() => getCurrentTimeFormatted());
+  const [greetingInfo, setGreetingInfo] = useState(() => formatTimeGreeting());
 
   useEffect(() => {
     setTimeStr(getCurrentTimeFormatted());
@@ -31,11 +50,13 @@ export function WelcomeHero({
     return () => clearInterval(interval);
   }, []);
 
+  const nextEvent = nextUp?.event ?? null;
+  const nextDeadline = nextUp?.deadline ?? null;
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-      {/* Main Welcome Hero Card (References 1 & 3) */}
+      {/* Main Welcome Hero Card */}
       <div className="md:col-span-8 lg:col-span-9 bg-white rounded-2xl md:rounded-[26px] p-6 border border-borderBase/80 shadow-soft relative overflow-hidden flex flex-col justify-between">
-        {/* Top Tag & Clock */}
         <div className="flex flex-wrap items-center justify-between gap-3 relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-lavender text-primary text-[11px] font-semibold tracking-wide shadow-inner-soft">
             <span className="w-2 h-2 rounded-full bg-primary" />
@@ -49,17 +70,15 @@ export function WelcomeHero({
           </div>
         </div>
 
-        {/* Hero Greeting & Stats */}
         <div className="mt-4 md:mt-2 relative z-10 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
           <div className="max-w-md">
             <h1 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-text-main tracking-tight leading-tight">
               {greetingInfo.greeting}, {userName} {greetingInfo.icon}
             </h1>
             <p className="text-[13px] text-text-secondary mt-1">
-              Make today productive, one task at a time. Have a fruitful day ahead!
+              Stay on top of coursework, routines, and projects at your own pace.
             </p>
 
-            {/* Quick Stat Pills */}
             <div className="flex flex-wrap items-center gap-2.5 mt-4">
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-lavender text-text-main text-[11px] font-semibold">
                 <CheckCircle2 className="w-3.5 h-3.5 text-success" />
@@ -71,37 +90,94 @@ export function WelcomeHero({
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blueAccent-soft text-text-main text-[11px] font-semibold">
                 <Clock className="w-3.5 h-3.5 text-blueAccent-dark" />
-                <span>{studyHoursToday} planned</span>
+                <span>{studyHoursToday} planned today</span>
               </span>
             </div>
           </div>
 
-          {/* Right Illustration from Reference 1 */}
           <div className="hidden sm:block shrink-0 -mb-2">
             <HeroTendingIllustration className="w-48 lg:w-56 h-auto" />
           </div>
         </div>
       </div>
 
-      {/* Weather Card (Reference 1) */}
-      <div className="md:col-span-4 lg:col-span-3 bg-white rounded-2xl md:rounded-[26px] p-6 border border-borderBase/80 shadow-soft flex flex-col justify-between">
-        <div className="flex items-center justify-between">
-          <div className="w-12 h-12 rounded-2xl bg-blueAccent-soft/70 flex items-center justify-center text-accent-blue shadow-inner-soft">
-            <CloudRain className="w-7 h-7 stroke-[1.8]" />
+      {/* Live Next Class / Deadline Focus Card */}
+      <div className="md:col-span-4 lg:col-span-3 bg-white rounded-2xl md:rounded-[26px] p-5 border border-borderBase/80 shadow-soft flex flex-col justify-between">
+        <div className="flex items-center justify-between gap-2">
+          <div className="w-10 h-10 rounded-2xl bg-blueAccent-soft/70 flex items-center justify-center text-accent-blue shadow-inner-soft shrink-0">
+            <CalendarClock className="w-5 h-5" />
           </div>
-          <div className="text-right">
-            <span className="text-[32px] font-extrabold text-text-main tracking-tight leading-none block">
-              26°
-            </span>
-            <span className="text-[11px] text-text-secondary font-medium">Feels like 27°</span>
-          </div>
+          <Link
+            href="/calendar"
+            className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-0.5"
+          >
+            <span>Schedule</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-borderBase/60">
-          <h4 className="text-[14px] font-bold text-text-main">Gentle Showers</h4>
-          <p className="text-[11px] text-text-secondary mt-0.5">
-            Lagos • Perfect weather for deep study
-          </p>
+        <div className="mt-3 space-y-2.5 flex-1 flex flex-col justify-center">
+          {nextEvent ? (
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                Next Session
+              </span>
+              <h4 className="text-[13px] font-bold text-text-main line-clamp-2 mt-0.5">
+                {nextEvent.title}
+              </h4>
+              <p className="text-[11px] text-text-secondary mt-1 flex items-center gap-1">
+                <Clock className="w-3 h-3 shrink-0" />
+                <span className="truncate">
+                  {new Date(nextEvent.startsAt).toLocaleString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </p>
+              {nextEvent.locationRoom && (
+                <p className="text-[11px] text-text-muted flex items-center gap-1 mt-0.5 truncate">
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  <span>{nextEvent.locationRoom}</span>
+                </p>
+              )}
+            </div>
+          ) : nextDeadline ? (
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-pinkAccent-dark">
+                Next Deadline
+              </span>
+              <h4 className="text-[13px] font-bold text-text-main line-clamp-2 mt-0.5">
+                {nextDeadline.title}
+              </h4>
+              <p className="text-[11px] text-text-secondary mt-1">
+                Due{' '}
+                {new Date(nextDeadline.dueAt).toLocaleDateString([], {
+                  month: 'short',
+                  day: 'numeric',
+                })}{' '}
+                • {nextDeadline.priority}
+              </p>
+            </div>
+          ) : (
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                Up Next
+              </span>
+              <h4 className="text-[13px] font-bold text-text-main mt-0.5">Clear Schedule</h4>
+              <p className="text-[11px] text-text-secondary mt-1">
+                Add a study block or exam deadline to plan your week.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 pt-2.5 border-t border-borderBase/60 flex items-center justify-between text-[11px]">
+          <Link href="/study" className="font-semibold text-primary hover:underline">
+            Start Focus Timer
+          </Link>
+          <span className="text-text-muted">25m</span>
         </div>
       </div>
     </div>

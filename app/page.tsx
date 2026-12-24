@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sparkles, UploadCloud, ArrowRight } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { WelcomeHero } from '@/components/dashboard/WelcomeHero';
@@ -11,25 +12,79 @@ import {
   StudyHoursChart,
   WeeklyProgressCard,
   TaskDistributionChart,
+  ProductivityPoint,
+  StudyHourPoint,
+  TaskDistributionSlice,
 } from '@/components/dashboard/Charts';
-import { ClassCards } from '@/components/dashboard/ClassCards';
-import { LessonsTable } from '@/components/dashboard/LessonsTable';
+import { ClassCards, DashboardSubjectItem } from '@/components/dashboard/ClassCards';
+import { LessonsTable, CourseMaterialItem } from '@/components/dashboard/LessonsTable';
 import { storageService } from '@/lib/storage';
-import { Task, Subject } from '@/types';
 import { useAuthUser } from '@/components/providers/AuthUserContext';
 import { useToast } from '@/components/ui/ToastProvider';
+import { apiFetch, queryKeys } from '@/lib/api-client';
+
+interface DashboardSummaryResponse {
+  kpis: {
+    completedTasksCount: number;
+    remainingTasksCount: number;
+    tasksCompletedThisWeek: number;
+    totalTasksCount: number;
+    studyHoursTodayMinutes: number;
+    studyHoursThisWeek: number;
+    weeklyGoalHours: number;
+    activeProjectsCount: number;
+    activeRoutinesCount: number;
+    weeklyProgressPercent: number;
+  };
+  charts: {
+    productivityOverview: ProductivityPoint[];
+    studyHoursDistribution: StudyHourPoint[];
+    taskDistribution: TaskDistributionSlice[];
+  };
+  featuredSubjects: DashboardSubjectItem[];
+  nextUp: {
+    event: {
+      id: string;
+      title: string;
+      startsAt: string;
+      locationRoom?: string | null;
+      category?: string;
+    } | null;
+    deadline: {
+      id: string;
+      title: string;
+      dueAt: string;
+      priority: string;
+    } | null;
+  };
+  courseMaterials: CourseMaterialItem[];
+  sidebarBadges: {
+    priority: number;
+    inbox: number;
+  };
+}
+
+function formatMinutesLabel(minutes: number): string {
+  if (!minutes || minutes <= 0) return '0m';
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  if (hrs === 0) return `${mins}m`;
+  return mins === 0 ? `${hrs}h` : `${hrs}h ${mins}m`;
+}
 
 function DashboardContent() {
   const { user, refreshUser } = useAuthUser();
   const { toast } = useToast();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const queryClient = useQueryClient();
   const [hasLegacySnapshot, setHasLegacySnapshot] = useState(false);
   const [importing, setImporting] = useState(false);
 
-  const loadData = () => {
-    setTasks(storageService.getTasks());
-    setSubjects(storageService.getSubjects());
+  const { data: summary } = useQuery({
+    queryKey: queryKeys.dashboardSummary,
+    queryFn: () => apiFetch<DashboardSummaryResponse>('/api/v1/dashboard/summary'),
+  });
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       const hasLegacy = Boolean(
         localStorage.getItem('dayflow_tasks_v1') ||
@@ -38,13 +93,6 @@ function DashboardContent() {
       );
       setHasLegacySnapshot(hasLegacy);
     }
-  };
-
-  useEffect(() => {
-    loadData();
-    const handleSync = () => loadData();
-    window.addEventListener('dayflow-sync', handleSync);
-    return () => window.removeEventListener('dayflow-sync', handleSync);
   }, []);
 
   const handleImportSnapshot = async () => {
@@ -59,21 +107,18 @@ function DashboardContent() {
         schedule: storageService.getSchedule(),
         deadlines: storageService.getDeadlines(),
       };
-      const res = await fetch('/api/v1/import/local-snapshot', {
+      const data = await apiFetch<{
+        imported: { tasks: number; subjects: number; routines: number };
+      }>('/api/v1/import/local-snapshot', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error?.message || 'Import failed');
-      }
       toast({
         title: 'Workspace imported to PostgreSQL',
         description: `Imported ${data.imported.tasks} tasks, ${data.imported.subjects} subjects, and ${data.imported.routines} routines.`,
         variant: 'success',
       });
-      await refreshUser();
+      await Promise.all([refreshUser(), queryClient.invalidateQueries()]);
     } catch (err) {
       toast({
         title: 'Could not import snapshot',
@@ -85,9 +130,8 @@ function DashboardContent() {
     }
   };
 
-  const completedCount = tasks.filter((t) => t.status === 'completed').length;
-  const remainingCount = tasks.filter((t) => t.status !== 'completed').length;
-  const firstName = user?.profile?.fullName?.split(' ')[0] || 'Student';
+  const kpis = summary?.kpis;
+  const firstName = user?.profile?.fullName?.split(' ')[0] || user?.username || 'Student';
 
   return (
     <div className="space-y-6 animate-fade-in pb-10">
@@ -142,42 +186,41 @@ function DashboardContent() {
         </div>
       )}
 
-      {/* Top Hero Card + Weather Card */}
       <WelcomeHero
-        completedTasksCount={completedCount}
-        remainingTasksCount={remainingCount}
-        studyHoursToday="2h 30m"
+        completedTasksCount={kpis?.completedTasksCount ?? 0}
+        remainingTasksCount={kpis?.remainingTasksCount ?? 0}
+        studyHoursToday={formatMinutesLabel(kpis?.studyHoursTodayMinutes ?? 0)}
         userName={firstName}
+        nextUp={summary?.nextUp}
       />
 
-      {/* 4 Summary Statistic Cards */}
-      <StatsCard />
+      <StatsCard kpis={kpis} />
 
-      {/* Primary Analytics Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-8">
-          <ProductivityChart />
+          <ProductivityChart data={summary?.charts.productivityOverview} />
         </div>
         <div className="lg:col-span-4">
-          <WeeklyProgressCard />
+          <WeeklyProgressCard
+            progressPercent={kpis?.weeklyProgressPercent ?? 0}
+            completedCount={kpis?.completedTasksCount ?? 0}
+            totalCount={kpis?.totalTasksCount ?? 0}
+          />
         </div>
       </div>
 
-      {/* Secondary Analytics Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-6">
-          <StudyHoursChart />
+          <StudyHoursChart data={summary?.charts.studyHoursDistribution} />
         </div>
         <div className="lg:col-span-6">
-          <TaskDistributionChart />
+          <TaskDistributionChart data={summary?.charts.taskDistribution} />
         </div>
       </div>
 
-      {/* Classes Section */}
-      <ClassCards subjects={subjects} />
+      <ClassCards subjects={summary?.featuredSubjects ?? []} />
 
-      {/* Lessons Ledger Table */}
-      <LessonsTable />
+      <LessonsTable materials={summary?.courseMaterials ?? []} />
     </div>
   );
 }

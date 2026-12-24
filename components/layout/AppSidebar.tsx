@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import {
   Menu,
   Search,
@@ -16,45 +17,72 @@ import {
   CalendarDays,
   StickyNote,
   ChevronDown,
-  X
+  X,
 } from 'lucide-react';
 import { FriendsSection } from '../friends/FriendsSection';
+import { apiFetch, queryKeys } from '@/lib/api-client';
+
+interface DashboardBadgeSummary {
+  sidebarBadges?: {
+    priority: number;
+    inbox: number;
+  };
+}
 
 interface AppSidebarProps {
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
+  onOpenSearch?: () => void;
 }
 
-export function AppSidebar({
+function AppSidebarInner({
   mobileOpen = false,
   onCloseMobile,
   collapsed = false,
   onToggleCollapse,
+  onOpenSearch,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentView = searchParams.get('view') || '';
   const [tasksSubmenuOpen, setTasksSubmenuOpen] = useState(true);
   const [showHelpModal, setShowHelpModal] = useState(false);
-  const [showSearchModal, setShowSearchModal] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const quickJumpItems = [
-    { label: 'Projects & Kanban Board', href: '/projects', emoji: '📁' },
-    { label: 'Tasks Master Ledger', href: '/tasks', emoji: '✅' },
-    { label: 'Study Planner & Timetable', href: '/study', emoji: '🎓' },
-    { label: 'Study Notes & Knowledge Base', href: '/notes', emoji: '📝' },
-    { label: 'Daily Routine & Habits', href: '/routine', emoji: '🔁' },
-    { label: 'Calendar & Schedule', href: '/calendar', emoji: '📅' },
-    { label: 'Aanya Sharma (@aanya)', href: '/friends/aanya', emoji: '👤' },
-  ].filter((item) => item.label.toLowerCase().includes(searchQuery.toLowerCase()));
+  const { data: summary } = useQuery({
+    queryKey: queryKeys.dashboardSummary,
+    queryFn: () => apiFetch<DashboardBadgeSummary>('/api/v1/dashboard/summary'),
+  });
 
-  // Submenu items under Tasks (from Reference 1)
+  const priorityCount = summary?.sidebarBadges?.priority ?? 0;
+  const inboxCount = summary?.sidebarBadges?.inbox ?? 0;
+
   const taskSubItems = [
-    { name: 'Priority', href: '/tasks?view=priority', badge: '13', badgeColor: 'bg-blueAccent-soft text-accent-blue' },
-    { name: 'Board', href: '/projects', activeHighlight: true },
-    { name: 'Inbox', href: '/tasks?view=inbox', badge: '2', badgeColor: 'bg-blueAccent-soft text-accent-blue' },
-    { name: 'Activity', href: '/tasks?view=activity' },
+    {
+      name: 'Priority',
+      viewKey: 'priority',
+      href: '/tasks?view=priority',
+      badge: priorityCount > 0 ? String(priorityCount) : undefined,
+      badgeColor: 'bg-blueAccent-soft text-accent-blue',
+    },
+    {
+      name: 'Board',
+      viewKey: 'board',
+      href: '/projects',
+    },
+    {
+      name: 'Inbox',
+      viewKey: 'inbox',
+      href: '/tasks?view=inbox',
+      badge: inboxCount > 0 ? String(inboxCount) : undefined,
+      badgeColor: 'bg-blueAccent-soft text-accent-blue',
+    },
+    {
+      name: 'Activity',
+      viewKey: 'activity',
+      href: '/tasks?view=activity',
+    },
   ];
 
   return (
@@ -67,18 +95,15 @@ export function AppSidebar({
         />
       )}
 
-      {/* Permanently Fixed Sidebar (220px, height: 100vh) with rounded outer corners */}
+      {/* Permanently Fixed Sidebar (220px, height: 100vh) */}
       <aside
         className={`fixed top-0 bottom-0 left-0 z-40 bg-white border border-borderBase/70 rounded-[20px] overflow-hidden flex flex-col justify-between transition-all duration-300 ease-in-out shadow-soft ${
           collapsed ? 'w-[72px]' : 'w-[220px]'
-        } ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         style={{ height: '100vh' }}
       >
-        {/* Top Icons Bar (Header: shrink-0) */}
+        {/* Top Icons Bar */}
         <div className="shrink-0 p-3.5 pb-2.5 border-b border-borderBase/50 flex items-center justify-between">
-          {/* Menu / Collapse Icon */}
           <button
             onClick={onToggleCollapse || onCloseMobile}
             className="p-1.5 rounded-xl text-text-secondary hover:text-text-main hover:bg-lavender-light transition-colors"
@@ -90,29 +115,29 @@ export function AppSidebar({
 
           {!collapsed && (
             <>
-              {/* Search Icon */}
               <button
-                onClick={() => setShowSearchModal(true)}
+                onClick={onOpenSearch}
                 className="p-1.5 rounded-xl text-text-secondary hover:text-text-main hover:bg-lavender-light transition-colors"
-                title="Quick Search"
+                title="Command Search (⌘K)"
+                aria-label="Quick search"
               >
                 <Search className="w-4 h-4 stroke-[2]" />
               </button>
 
-              {/* Help / Question Icon */}
               <button
                 onClick={() => setShowHelpModal(true)}
                 className="p-1.5 rounded-xl text-text-secondary hover:text-text-main hover:bg-lavender-light transition-colors"
                 title="Uni-Verse Shortcuts & Help"
+                aria-label="Help"
               >
                 <HelpCircle className="w-4 h-4 stroke-[2]" />
               </button>
 
-              {/* Mobile close button */}
               {onCloseMobile && (
                 <button
                   onClick={onCloseMobile}
                   className="lg:hidden p-1.5 rounded-xl text-text-secondary hover:bg-lavender"
+                  aria-label="Close sidebar"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -121,14 +146,13 @@ export function AppSidebar({
           )}
         </div>
 
-        {/* Middle: Scrollable Navigation Container (flex-1 overflow-y-auto) */}
+        {/* Scrollable Navigation Container */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-1">
-          {/* 1. Projects */}
           <Link
             href="/projects"
             onClick={onCloseMobile}
             className={`flex items-center gap-2.5 px-3 py-2 rounded-2xl text-[13px] font-semibold transition-all ${
-              pathname === '/projects' && !pathname.includes('view')
+              pathname === '/projects'
                 ? 'bg-lavender text-primary shadow-inner-soft'
                 : 'text-text-secondary hover:text-text-main hover:bg-lavender-light'
             }`}
@@ -140,12 +164,11 @@ export function AppSidebar({
             {!collapsed && <span>Project</span>}
           </Link>
 
-          {/* 2. Tasks with colored dot indicator */}
           <div>
             <button
               onClick={() => setTasksSubmenuOpen(!tasksSubmenuOpen)}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-2xl text-[13px] font-semibold transition-all ${
-                pathname.startsWith('/tasks')
+                pathname === '/tasks' && currentView !== 'archive'
                   ? 'text-primary'
                   : 'text-text-secondary hover:text-text-main hover:bg-lavender-light'
               }`}
@@ -167,15 +190,13 @@ export function AppSidebar({
               )}
             </button>
 
-            {/* TASKS SUBMENU (Priority, Board, Inbox, Activity) */}
             {!collapsed && tasksSubmenuOpen && (
               <div className="mt-0.5 space-y-0.5 pl-3">
                 {taskSubItems.map((item) => {
-                  const isBoardActive =
-                    item.name === 'Board' &&
-                    (pathname === '/projects' || pathname === '/tasks?view=board');
                   const isItemActive =
-                    isBoardActive || pathname.includes(item.href);
+                    item.viewKey === 'board'
+                      ? pathname === '/projects'
+                      : pathname === '/tasks' && currentView === item.viewKey;
 
                   return (
                     <Link
@@ -203,13 +224,12 @@ export function AppSidebar({
             )}
           </div>
 
-          {/* SECONDARY NAVIGATION (Archive, Analytics) */}
           <div className="pt-2 space-y-0.5">
             <Link
               href="/tasks?view=archive"
               onClick={onCloseMobile}
               className={`flex items-center gap-2.5 px-3 py-2 rounded-2xl text-[13px] font-semibold transition-all ${
-                pathname.includes('archive')
+                pathname === '/tasks' && currentView === 'archive'
                   ? 'bg-lavender text-primary shadow-inner-soft'
                   : 'text-text-secondary hover:text-text-main hover:bg-lavender-light'
               }`}
@@ -238,7 +258,6 @@ export function AppSidebar({
             </Link>
           </div>
 
-          {/* Quick Hubs Navigation */}
           {!collapsed && (
             <div className="pt-2.5 mt-2 border-t border-borderBase/40 space-y-0.5">
               <span className="text-[10px] font-bold text-text-muted px-2.5 uppercase tracking-wider block mb-1">
@@ -255,6 +274,18 @@ export function AppSidebar({
               >
                 <LayoutDashboard className="w-3.5 h-3.5 text-primary" />
                 <span>Dashboard</span>
+              </Link>
+              <Link
+                href="/tasks"
+                onClick={onCloseMobile}
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                  pathname === '/tasks' && !currentView
+                    ? 'text-primary font-bold bg-lavender-light'
+                    : 'text-text-secondary hover:text-text-main'
+                }`}
+              >
+                <CalendarCheck2 className="w-3.5 h-3.5 text-primary" />
+                <span>All Tasks</span>
               </Link>
               <Link
                 href="/routine"
@@ -308,54 +339,12 @@ export function AppSidebar({
           )}
         </div>
 
-        {/* BOTTOM: Friends Section ALWAYS Pinned at bottom of 100vh sidebar (shrink-0 mt-auto) */}
+        {/* Bottom Friends Section */}
         <div className="shrink-0 mt-auto p-3.5 pt-2.5 pb-3.5 border-t border-borderBase/60 bg-white">
           <FriendsSection onFriendClick={onCloseMobile} collapsed={collapsed} />
         </div>
       </aside>
 
-      {/* Quick Search Modal from Top Search */}
-      {showSearchModal && (
-        <div className="fixed inset-0 z-50 bg-text-main/20 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-float border border-borderBase animate-fade-in">
-            <div className="flex items-center justify-between pb-3">
-              <span className="text-[14px] font-bold text-text-main">Quick Jump</span>
-              <button
-                onClick={() => setShowSearchModal(false)}
-                className="text-text-secondary hover:text-text-main"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <input
-              type="text"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Jump to module or friend..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderBase text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20 mb-3"
-            />
-            <div className="space-y-1 text-[12px] max-h-56 overflow-y-auto">
-              {quickJumpItems.length === 0 ? (
-                <p className="p-2 text-text-muted text-center">No matching views found.</p>
-              ) : (
-                quickJumpItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setShowSearchModal(false)}
-                    className="block p-2 rounded-xl hover:bg-lavender-light font-medium text-text-main"
-                  >
-                    {item.emoji} {item.label}
-                  </Link>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Help Modal from Top Help Icon */}
       {showHelpModal && (
         <div className="fixed inset-0 z-50 bg-text-main/20 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-float border border-borderBase animate-fade-in">
@@ -369,9 +358,15 @@ export function AppSidebar({
               </button>
             </div>
             <div className="py-3 text-[12px] text-text-secondary space-y-2">
-              <p>• <strong>Friends:</strong> Click on any friend avatar in the sidebar to view their full profile, projects, and schedule.</p>
-              <p>• <strong>Add Friends:</strong> Click the <strong>+</strong> circle button to manage which friends show up in your sidebar.</p>
-              <p>• <strong>Kanban Board:</strong> Go to Projects or Tasks &rarr; Board to move cards between columns.</p>
+              <p>
+                • <strong>Global Search (⌘K / Ctrl+K):</strong> Jump across tasks, projects, subjects, notes, and deadlines.
+              </p>
+              <p>
+                • <strong>Focus Timer:</strong> Start a Pomodoro timer inside Study Planner and track minutes automatically across pages.
+              </p>
+              <p>
+                • <strong>Kanban Board:</strong> Drag cards across columns on the Projects board or edit checklists &amp; comments inside any task.
+              </p>
             </div>
             <div className="pt-2 text-right">
               <button
@@ -385,5 +380,13 @@ export function AppSidebar({
         </div>
       )}
     </>
+  );
+}
+
+export function AppSidebar(props: AppSidebarProps) {
+  return (
+    <Suspense fallback={null}>
+      <AppSidebarInner {...props} />
+    </Suspense>
   );
 }

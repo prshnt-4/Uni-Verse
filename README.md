@@ -19,16 +19,21 @@ To create a connected student ecosystem that makes academic life more productive
 
 Uni-Verse is being developed incrementally following the 10-phase architecture blueprint in [`docs/`](docs/):
 
-### ✅ Implemented (Phase 0 & Phase 1)
+### ✅ Implemented (Phase 0, Phase 1 & Phase 2)
 - **Authentication & Security:** Email/password registration and login with **Argon2id** hashing, email verification, password reset (revoking active sessions), database-backed `HttpOnly` sessions (`AccountSession`), Next.js `middleware.ts` route protection, sliding-window rate limiting, and optional Google/GitHub OAuth 2.0.
-- **Database & Seed Catalog:** PostgreSQL + Prisma schema (`prisma/schema.prisma`) with initial migrations and seed catalog (`8` universities with departments and `23` canonical skills).
+- **Database & Seed Catalog:** PostgreSQL + Prisma schema (`prisma/schema.prisma`) with Phase 1 + Phase 2 migrations and seed catalog (`8` universities with departments and `23` canonical skills).
 - **Student Onboarding & Profile Management:** Multi-step `/onboarding` wizard, cloud-persisted `/settings` profile editor, `144` bundled avatars plus custom image upload (Cloudflare R2 presigned URLs or local signed fallback), and university email domain verification.
 - **Local Workspace Import Bridge:** One-time idempotent snapshot import (`POST /api/v1/import/local-snapshot`) migrating legacy `dayflow_*` browser storage into PostgreSQL.
-- **Engineering Foundation & Observability:** Zod environment validation, `pino` redacted structured logging, `GET /api/health` readiness probe, accessible Radix UI confirmation dialogs, toast notifications, global error/loading/404 boundaries, ESLint, and Vitest unit + component + PostgreSQL integration tests.
+- **Academic Management (`/study`):** Semesters CRUD, Subject CRUD with syllabus %, attendance tracking (`+P` / `+A`), course material uploads/downloads, Assignments CRUD with auto-linked tasks, Study Sessions synced to Calendar, and cross-page **Pomodoro Focus Timer**.
+- **Master Tasks (`/tasks`) & Kanban (`/projects`):** Full task CRUD, URL-synced views (`?view=priority|inbox|activity|archive`), project linking, drag-and-drop Kanban columns (`@dnd-kit`), and shared Task Detail Modal with checklist CRUD, comments, and attachments.
+- **Routines & Habits (`/routine`):** Date-stamped daily routine completion (`POST /api/v1/routines/:id/logs/:date`), consecutive-day streak computation, 7-day completion indicators, and quantifiable daily/weekly habits.
+- **Unified Calendar (`/calendar` & `RightPanel`):** Dynamic multi-month (`Month` / `Week` / `Day`) scheduler displaying events, deadlines, and due tasks, plus token-authenticated `.ics` subscription feeds (`GET /api/v1/calendar/feed.ics?token=...`).
+- **Markdown Notes & Attachments (`/notes`):** Persistent Markdown notes with `react-markdown` + `rehype-sanitize` XSS protection, pins, tags, subject/project linking, and isolated authenticated file downloads (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`).
+- **Live Dashboard & `⌘K` Search (`/`):** PostgreSQL-computed KPIs, Recharts analytics, next scheduled session/deadline card, downloadable course materials, dynamic sidebar badges, and `⌘K` global search (`GET /api/v1/search`).
+- **Engineering Foundation & Observability:** Zod environment validation, `pino` redacted structured logging, `GET /api/health` readiness probe, accessible Radix UI confirmation dialogs, toast notifications, global error/loading/404 boundaries, ESLint, and Vitest unit + component + PostgreSQL API/IDOR integration tests.
 
-### 🚧 UI Prototypes (Client-Side Demo Pending Phases 2–8)
-- **Personal Productivity & Academics UI:** Dashboard KPIs/charts, `/tasks`, `/projects` Kanban, `/routine`, `/study`, `/calendar`, and `/notes` currently operate on client-side demo state / `localStorage` until Phase 2 wires them to PostgreSQL.
-- **Social & AI Roadmap Modules:** `/friends/[username]` renders static sample peer profiles and browser-local demo chat until Phases 3–7 implement multi-user collaboration, communities, portfolios, real-time messaging, and the AI Student Assistant.
+### 🚧 UI Prototypes (Pending Phases 3–8)
+- **Social, Collaboration, Analytics & AI Modules:** `/analytics` advanced multi-range breakdown (Phase 8) and `/friends/[username]` static peer showcase/demo chat remain prototype views until Phases 3–7 implement multi-user team collaboration, communities, portfolios, real-time messaging, and the AI Student Assistant.
 
 ---
 
@@ -57,6 +62,8 @@ Full reverse engineering, architecture, database schema, and roadmap specificati
 | [Next.js 14](https://nextjs.org/) | App Router, SSR/RSC, API routes, Edge/route middleware |
 | [React 18](https://react.dev/) & [TypeScript](https://www.typescriptlang.org/) | Type-safe UI components and server services |
 | [Tailwind CSS](https://tailwindcss.com/) & [Radix UI](https://www.radix-ui.com/) | Utility-first pastel design system, animations, accessible dialogs |
+| [TanStack Query](https://tanstack.com/query) & [`@dnd-kit`](https://dndkit.com/) | Server-state caching, optimistic mutations, drag-and-drop Kanban |
+| [React Markdown](https://github.com/remarkjs/react-markdown) & [`rehype-sanitize`](https://github.com/rehypejs/rehype-sanitize) | GitHub-Flavored Markdown rendering with strict HTML XSS sanitization |
 | [PostgreSQL](https://www.postgresql.org/) & [Prisma ORM](https://www.prisma.io/) | Relational persistence, migrations, and seeding |
 | [Argon2 (`@node-rs/argon2`)](https://github.com/napi-rs/node-rs) & [Zod](https://zod.dev/) | Memory-hard password hashing and strict runtime schema validation |
 | [Pino](https://getpino.io/) | Structured JSON logging with sensitive-field redaction |
@@ -73,21 +80,21 @@ Uni-Verse/
 ├── app/
 │   ├── api/
 │   │   ├── health/                  # GET /api/health DB & service check
-│   │   └── v1/                      # Auth, OAuth, /me, catalog, uploads, local-snapshot import
+│   │   └── v1/                      # Auth, OAuth, /me, academics, tasks, projects, routines, study, calendar, notes, search
 │   ├── (auth)/                      # /login, /register, /verify-email, /forgot-password, /reset-password
 │   ├── onboarding/                  # 3-step student onboarding wizard
 │   ├── friends/[username]/          # Peer profile showcase (static demo data)
 │   ├── analytics/, calendar/, notes/, projects/, routine/, settings/, study/, tasks/
 │   ├── error.tsx, loading.tsx, not-found.tsx, layout.tsx, page.tsx
 ├── components/
-│   ├── auth/, avatars/, calendar/, dashboard/, friends/, illustrations/, layout/, providers/, ui/
+│   ├── attachments/, auth/, avatars/, calendar/, dashboard/, friends/, illustrations/, layout/, providers/, tasks/, ui/
 ├── docs/                            # Complete architecture, DB design, roadmap & backlog docs
 ├── lib/
 │   ├── auth/                        # Argon2id password hashing, opaque tokens, DB sessions
 │   ├── data/                        # Bundled 144 avatar metadata & sample friend profiles
-│   ├── services/                    # Auth, profile, and localStorage import services
-│   ├── validations/                 # Zod request/form validation schemas
-│   └── db.ts, env.ts, email.ts, logger.ts, rate-limit.ts, storage-provider.ts
+│   ├── services/                    # Auth, profile, academics, tasks/projects, routines, study/calendar, notes, dashboard/search
+│   ├── validations/                 # Zod request/form validation schemas (Phase 1 & Phase 2)
+│   └── api-client.ts, db.ts, env.ts, email.ts, logger.ts, rate-limit.ts, storage-provider.ts
 ├── prisma/
 │   ├── schema.prisma                # PostgreSQL schema
 │   ├── migrations/                  # Prisma migration history
@@ -130,7 +137,7 @@ Update `.env` with your PostgreSQL `DATABASE_URL` and a 32+ character `AUTH_SECR
 openssl rand -hex 32
 ```
 
-> **Local Dev Convenience:** When `RESEND_API_KEY`, `REDIS_URL`, and `R2_*` variables are omitted in development, Uni-Verse automatically uses safe dev adapters: verification/password-reset links appear in server logs and UI dev preview banners, rate limiting uses an in-memory sliding window, and custom avatar uploads store locally under `public/uploads/`.
+> **Local Dev Convenience:** When `RESEND_API_KEY`, `REDIS_URL`, and `R2_*` variables are omitted in development, Uni-Verse automatically uses safe dev adapters: verification/password-reset links appear in server logs and UI dev preview banners, rate limiting uses an in-memory sliding window, avatar uploads store under `public/uploads/`, and private attachments store under gitignored `storage/attachments/` served strictly via authorized download routes.
 
 ### 3. Run Database Migrations & Seed Catalog
 
@@ -174,7 +181,7 @@ See [docs/06-Development-Roadmap.md](docs/06-Development-Roadmap.md) for full ac
 
 - [x] **Phase 0:** Repository Audit Cleanup, Design System Repair, Accessible Primitives & Test Harness
 - [x] **Phase 1:** Core Platform Infrastructure (PostgreSQL/Prisma, Auth, Sessions, Onboarding, Profiles, Uploads)
-- [ ] **Phase 2:** Academic & Productivity Core (Subjects, Master Tasks, Personal Kanban, Routines, Dynamic Calendar, Notes)
+- [x] **Phase 2:** Academic & Productivity Core (Subjects, Master Tasks, Personal Kanban, Routines, Dynamic Calendar, Notes)
 - [ ] **Phase 3:** Project & Team Collaboration (Teams, Invitations, Multi-Role RBAC, @Mentions, Shared Workspace)
 - [ ] **Phase 4:** Student Social Ecosystem (Discovery, Friends/Following, Feeds, Communities, Moderation)
 - [ ] **Phase 5:** Achievement & Portfolio System (Achievements, Certifications, Skill Endorsements, `/u/[username]`)

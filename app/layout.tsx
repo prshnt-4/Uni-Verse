@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { QueryProvider } from '@/components/providers/QueryProvider';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import { FocusTimerProvider } from '@/components/providers/FocusTimerContext';
 
 export const metadata: Metadata = {
   title: 'Uni-Verse — Plan smarter. Build together. Grow as a community.',
@@ -16,7 +18,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="font-sans bg-background text-text-main antialiased selection:bg-lavender selection:text-primary">
-        <ToastProvider>{children}</ToastProvider>
+        <QueryProvider>
+          <ToastProvider>
+            <FocusTimerProvider>{children}</FocusTimerProvider>
+          </ToastProvider>
+        </QueryProvider>
       </body>
     </html>
   );

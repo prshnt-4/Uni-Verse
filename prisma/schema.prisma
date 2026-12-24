@@ -105,6 +105,38 @@ enum ProjectStatus {
   archived
 }
 
+enum AssignmentType {
+  homework
+  lab
+  essay
+  quiz
+  exam_prep
+}
+
+enum SubmissionStatus {
+  not_started
+  in_progress
+  submitted
+  graded
+}
+
+enum HabitFrequency {
+  daily
+  weekly
+}
+
+enum StudyMode {
+  planned
+  pomodoro
+  deep_work
+}
+
+enum ScanStatus {
+  pending
+  clean
+  quarantined
+}
+
 model User {
   id                   String        @id @default(uuid()) @db.Uuid
   email                String        @unique @db.VarChar(255)
@@ -114,6 +146,7 @@ model User {
   status               AccountStatus @default(active)
   emailVerifiedAt      DateTime?     @map("email_verified_at") @db.Timestamptz(6)
   universityVerifiedAt DateTime?     @map("university_verified_at") @db.Timestamptz(6)
+  calendarFeedToken    String?       @unique @map("calendar_feed_token") @db.VarChar(128)
   lastActiveAt         DateTime?     @map("last_active_at") @db.Timestamptz(6)
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -129,9 +162,14 @@ model User {
   projects           Project[]
   tasks              Task[]
   routines           Routine[]
+  habits             Habit[]
+  assignments        Assignment[]
   studySessions      StudySession[]
   calendarEvents     CalendarEvent[]
   deadlines          Deadline[]
+  notes              Note[]
+  attachments        Attachment[]
+  comments           Comment[]
 
   @@map("users")
 }
@@ -338,6 +376,8 @@ model Subject {
   weeklyHoursLogged   Float     @default(0) @map("weekly_hours_logged")
   syllabusProgressPct Int       @default(0) @map("syllabus_progress_pct")
   examDate            DateTime? @map("exam_date") @db.Date
+  attendanceAttended  Int       @default(0) @map("attendance_attended")
+  attendanceTotal     Int       @default(0) @map("attendance_total")
   filesCount          Int       @default(0) @map("files_count")
   nextSessionLabel    String?   @map("next_session_label") @db.VarChar(80)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -347,9 +387,12 @@ model Subject {
   semester       Semester?       @relation(fields: [semesterId], references: [id], onDelete: SetNull)
   course         Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
   tasks          Task[]
+  assignments    Assignment[]
   studySessions  StudySession[]
   calendarEvents CalendarEvent[]
   deadlines      Deadline[]
+  notes          Note[]
+  attachments    Attachment[]
 
   @@index([userId])
   @@map("subjects")
@@ -372,6 +415,8 @@ model Project {
   tasks          Task[]
   calendarEvents CalendarEvent[]
   deadlines      Deadline[]
+  notes          Note[]
+  attachments    Attachment[]
 
   @@unique([ownerId, slug])
   @@map("projects")
@@ -380,24 +425,29 @@ model Project {
 model Task {
   id          String       @id @default(uuid()) @db.Uuid
   userId      String       @map("user_id") @db.Uuid
-  projectId   String?      @map("project_id") @db.Uuid
-  subjectId   String?      @map("subject_id") @db.Uuid
-  taskNumber  Int          @map("task_number")
-  title       String       @db.VarChar(200)
-  description String       @default("") @db.Text
-  category    TaskCategory @default(study)
-  priority    Priority     @default(medium)
-  status      TaskStatus   @default(todo)
-  position    Int          @default(0)
-  dueAt       DateTime?    @map("due_at") @db.Timestamptz(6)
-  completedAt DateTime?    @map("completed_at") @db.Timestamptz(6)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  projectId        String?      @map("project_id") @db.Uuid
+  subjectId        String?      @map("subject_id") @db.Uuid
+  assignmentId     String?      @map("assignment_id") @db.Uuid
+  taskNumber       Int          @map("task_number")
+  title            String       @db.VarChar(200)
+  description      String       @default("") @db.Text
+  category         TaskCategory @default(study)
+  priority         Priority     @default(medium)
+  status           TaskStatus   @default(todo)
+  position         Int          @default(0)
+  estimatedMinutes Int?         @map("estimated_minutes")
+  dueAt            DateTime?    @map("due_at") @db.Timestamptz(6)
+  completedAt      DateTime?    @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project   Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  subject   Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-  checklist TaskChecklistItem[]
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  subject     Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  assignment  Assignment?         @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  checklist   TaskChecklistItem[]
+  comments    Comment[]
+  attachments Attachment[]
 
   @@index([userId, status, dueAt])
   @@map("tasks")
@@ -448,41 +498,48 @@ model RoutineLog {
 }
 
 model StudySession {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @map("user_id") @db.Uuid
-  subjectId       String   @map("subject_id") @db.Uuid
-  topic           String   @db.VarChar(200)
-  startsAt        DateTime @map("starts_at") @db.Timestamptz(6)
-  endsAt          DateTime @map("ends_at") @db.Timestamptz(6)
-  durationMinutes Int      @map("duration_minutes")
-  completed       Boolean  @default(false)
-  notes           String?  @db.Text
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  subjectId       String    @map("subject_id") @db.Uuid
+  topic           String    @db.VarChar(200)
+  startsAt        DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime  @map("ends_at") @db.Timestamptz(6)
+  durationMinutes Int       @map("duration_minutes")
+  actualMinutes   Int?      @map("actual_minutes")
+  mode            StudyMode @default(planned)
+  focusRating     Int?      @map("focus_rating")
+  completed       Boolean   @default(false)
+  notes           String?   @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  calendarEvent CalendarEvent?
 
   @@index([userId, startsAt])
   @@map("study_sessions")
 }
 
 model CalendarEvent {
-  id           String           @id @default(uuid()) @db.Uuid
-  userId       String           @map("user_id") @db.Uuid
-  subjectId    String?          @map("subject_id") @db.Uuid
-  projectId    String?          @map("project_id") @db.Uuid
-  title        String           @db.VarChar(180)
-  category     CalendarCategory @default(study)
-  startsAt     DateTime         @map("starts_at") @db.Timestamptz(6)
-  endsAt       DateTime         @map("ends_at") @db.Timestamptz(6)
-  instructor   String?          @db.VarChar(100)
-  locationRoom String?          @map("location_room") @db.VarChar(100)
-  completed    Boolean          @default(false)
-  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  subjectId       String?          @map("subject_id") @db.Uuid
+  projectId       String?          @map("project_id") @db.Uuid
+  studySessionId  String?          @unique @map("study_session_id") @db.Uuid
+  title           String           @db.VarChar(180)
+  category        CalendarCategory @default(study)
+  startsAt        DateTime         @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime         @map("ends_at") @db.Timestamptz(6)
+  instructor      String?          @db.VarChar(100)
+  locationRoom    String?          @map("location_room") @db.VarChar(100)
+  recurrenceRrule String?          @map("recurrence_rrule") @db.VarChar(255)
+  completed       Boolean          @default(false)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject      Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  project      Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  studySession StudySession? @relation(fields: [studySessionId], references: [id], onDelete: Cascade)
 
   @@index([userId, startsAt, endsAt])
   @@map("calendar_events")
@@ -507,4 +564,127 @@ model Deadline {
 
   @@index([userId, dueAt])
   @@map("deadlines")
+}
+
+model Assignment {
+  id               String           @id @default(uuid()) @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  subjectId        String           @map("subject_id") @db.Uuid
+  title            String           @db.VarChar(180)
+  description      String           @default("") @db.Text
+  assignmentType   AssignmentType   @default(homework) @map("assignment_type")
+  dueAt            DateTime         @map("due_at") @db.Timestamptz(6)
+  weightPercent    Float            @default(0) @map("weight_percent")
+  scoreAchieved    Float?           @map("score_achieved")
+  maxScore         Float?           @map("max_score")
+  submissionStatus SubmissionStatus @default(not_started) @map("submission_status")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+  attachments Attachment[]
+
+  @@index([userId, subjectId, dueAt])
+  @@map("assignments")
+}
+
+model Habit {
+  id                   String         @id @default(uuid()) @db.Uuid
+  userId               String         @map("user_id") @db.Uuid
+  title                String         @db.VarChar(140)
+  frequency            HabitFrequency @default(daily)
+  targetCountPerPeriod Int            @default(1) @map("target_count_per_period")
+  unitLabel            String         @default("times") @map("unit_label") @db.VarChar(32)
+  currentStreak        Int            @default(0) @map("current_streak")
+  longestStreak        Int            @default(0) @map("longest_streak")
+  isArchived           Boolean        @default(false) @map("is_archived")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs HabitLog[]
+
+  @@index([userId])
+  @@map("habits")
+}
+
+model HabitLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  habitId    String   @map("habit_id") @db.Uuid
+  loggedDate DateTime @map("logged_date") @db.Date
+  valueCount Int      @default(1) @map("value_count")
+  loggedAt   DateTime @default(now()) @map("logged_at") @db.Timestamptz(6)
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, loggedDate])
+  @@map("habit_logs")
+}
+
+model Note {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  subjectId       String?  @map("subject_id") @db.Uuid
+  projectId       String?  @map("project_id") @db.Uuid
+  title           String   @db.VarChar(160)
+  contentMarkdown String   @default("") @map("content_markdown") @db.Text
+  tags            String[] @default([])
+  colorTheme      String   @default("lavender") @map("color_theme") @db.VarChar(32)
+  isPinned        Boolean  @default(false) @map("is_pinned")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject     Subject?     @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  attachments Attachment[]
+
+  @@index([userId, isPinned, updatedAt])
+  @@map("notes")
+}
+
+model Attachment {
+  id               String     @id @default(uuid()) @db.Uuid
+  uploaderId       String     @map("uploader_id") @db.Uuid
+  taskId           String?    @map("task_id") @db.Uuid
+  noteId           String?    @map("note_id") @db.Uuid
+  assignmentId     String?    @map("assignment_id") @db.Uuid
+  subjectId        String?    @map("subject_id") @db.Uuid
+  projectId        String?    @map("project_id") @db.Uuid
+  originalFilename String     @map("original_filename") @db.VarChar(255)
+  storageKey       String     @unique @map("storage_key") @db.VarChar(512)
+  mimeType         String     @map("mime_type") @db.VarChar(128)
+  byteSize         Int        @map("byte_size")
+  sha256Checksum   String?    @map("sha256_checksum") @db.VarChar(128)
+  scanStatus       ScanStatus @default(clean) @map("scan_status")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  uploader   User        @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  task       Task?       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  note       Note?       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  assignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  subject    Subject?    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  project    Project?    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([uploaderId])
+  @@index([taskId])
+  @@index([noteId])
+  @@index([subjectId])
+  @@map("attachments")
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  authorId  String    @map("author_id") @db.Uuid
+  taskId    String    @map("task_id") @db.Uuid
+  body      String    @db.Text
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  editedAt  DateTime? @map("edited_at") @db.Timestamptz(6)
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@map("comments")
 }

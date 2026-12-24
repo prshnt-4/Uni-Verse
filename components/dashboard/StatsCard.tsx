@@ -3,7 +3,7 @@
 import React from 'react';
 import { CheckCircle, Clock, FolderKanban, TrendingUp, LucideIcon } from 'lucide-react';
 
-interface StatItem {
+export interface StatItem {
   id: string;
   title: string;
   value: string | number;
@@ -16,53 +16,71 @@ interface StatItem {
 
 interface StatsCardProps {
   stats?: StatItem[];
+  kpis?: {
+    completedTasksCount: number;
+    tasksCompletedThisWeek: number;
+    totalTasksCount: number;
+    studyHoursThisWeek: number;
+    weeklyGoalHours: number;
+    activeProjectsCount: number;
+    weeklyProgressPercent: number;
+  };
 }
 
-export function StatsCard({ stats }: StatsCardProps) {
-  const defaultStats: StatItem[] = [
+export function StatsCard({ stats, kpis }: StatsCardProps) {
+  const goalPct =
+    kpis && kpis.weeklyGoalHours > 0
+      ? Math.min(100, Math.round((kpis.studyHoursThisWeek / kpis.weeklyGoalHours) * 100))
+      : 0;
+
+  const computedStats: StatItem[] = [
     {
       id: 'stat-1',
       title: 'Tasks Completed',
-      value: '12',
-      supportingText: 'Tasks completed this week',
+      value: kpis ? kpis.completedTasksCount : 0,
+      supportingText: kpis
+        ? `${kpis.totalTasksCount} total active tasks`
+        : 'Track tasks across subjects',
       icon: CheckCircle,
       iconBg: 'bg-lavender',
       iconColor: 'text-primary',
-      badge: '+3 today'
+      badge: kpis ? `+${kpis.tasksCompletedThisWeek} this wk` : undefined,
     },
     {
       id: 'stat-2',
       title: 'Study Hours',
-      value: '18.5h',
-      supportingText: 'Time invested this week',
+      value: kpis ? `${kpis.studyHoursThisWeek}h` : '0h',
+      supportingText: kpis
+        ? `Target: ${kpis.weeklyGoalHours}h / week`
+        : 'Logged this week',
       icon: Clock,
       iconBg: 'bg-blueAccent-soft',
       iconColor: 'text-accent-blue',
-      badge: '92% goal'
+      badge: kpis ? `${goalPct}% goal` : undefined,
     },
     {
       id: 'stat-3',
       title: 'Active Projects',
-      value: '4',
+      value: kpis ? kpis.activeProjectsCount : 0,
       supportingText: 'Projects in progress',
       icon: FolderKanban,
       iconBg: 'bg-pinkAccent-soft',
       iconColor: 'text-pinkAccent-dark',
-      badge: '2 on track'
+      badge: 'Kanban',
     },
     {
       id: 'stat-4',
       title: 'Weekly Progress',
-      value: '78%',
-      supportingText: 'Your weekly goal pace',
+      value: kpis ? `${kpis.weeklyProgressPercent}%` : '0%',
+      supportingText: 'Overall task completion rate',
       icon: TrendingUp,
       iconBg: 'bg-[#E5F5EC]',
       iconColor: 'text-success',
-      badge: 'Consistent'
+      badge: kpis && kpis.weeklyProgressPercent >= 70 ? 'On pace' : 'Building',
     },
   ];
 
-  const items = stats || defaultStats;
+  const items = stats || computedStats;
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">

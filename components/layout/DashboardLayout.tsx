@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { AppSidebar } from './AppSidebar';
 import { TopNavbar } from './TopNavbar';
 import { RightPanel } from './RightPanel';
+import { CommandPalette } from './CommandPalette';
 import { AuthUserProvider } from '@/components/providers/AuthUserContext';
 
 interface DashboardLayoutProps {
@@ -16,7 +17,24 @@ export function DashboardLayout({
   showRightPanel = true,
 }: DashboardLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandSeedQuery, setCommandSeedQuery] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const openSearch = (initial = '') => {
+    setCommandSeedQuery(initial);
+    setCommandOpen(true);
+  };
 
   return (
     <AuthUserProvider>
@@ -27,17 +45,19 @@ export function DashboardLayout({
         <div className="fixed top-1/2 left-1/3 w-80 h-80 rounded-full bg-blueAccent-soft/50 blur-3xl pointer-events-none -z-10" />
 
         {/* Permanently Fixed Left Sidebar (220px on desktop) */}
-        <AppSidebar
-          mobileOpen={mobileSidebarOpen}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <AppSidebar
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+            onOpenSearch={() => openSearch('')}
+          />
+        </Suspense>
 
         {/* Main Content Area: padded by 220px on desktop to prevent overlap */}
         <div className="lg:pl-[220px] min-h-screen flex flex-col transition-all duration-300">
           <TopNavbar
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            onOpenSearch={openSearch}
           />
 
           <div className="flex-1 flex flex-col xl:flex-row min-w-0">
@@ -54,6 +74,12 @@ export function DashboardLayout({
             )}
           </div>
         </div>
+
+        <CommandPalette
+          open={commandOpen}
+          onClose={() => setCommandOpen(false)}
+          initialQuery={commandSeedQuery}
+        />
       </div>
     </AuthUserProvider>
   );
