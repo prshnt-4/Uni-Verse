@@ -5,13 +5,9 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import {
   LineChart as LineChartIcon,
   TrendingUp,
-  Flame,
   Award,
-  Target,
   Clock,
-  CheckCircle2,
-  Calendar,
-  Sparkles
+  CheckCircle2
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -23,8 +19,6 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  PieChart,
-  Pie,
   Cell
 } from 'recharts';
 

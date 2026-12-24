@@ -21,7 +21,7 @@ export const initialTasks: Task[] = [
     priority: 'high',
     status: 'in-progress',
     dueDate: '2026-10-14',
-    project: 'Dayflow Cloud',
+    project: 'Uni-Verse Cloud',
     checklist: [
       { id: 'c1', text: 'Define Docker network configs', completed: true },
       { id: 'c2', text: 'Configure CORS headers & rate limits', completed: true },
@@ -31,14 +31,14 @@ export const initialTasks: Task[] = [
       {
         id: 'cm1',
         author: 'Sarah Chen',
-        avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80',
+        avatar: '/avatars/regular/avatar-03.jpg',
         text: 'The gateway proxy rules are verified and passing unit tests.',
         date: 'Today, 10:15 AM'
       }
     ],
     assignees: [
-      { name: 'Prashant', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80' },
-      { name: 'Sarah', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80' }
+      { name: 'Prashant', avatar: '/avatars/regular/avatar-01.jpg' },
+      { name: 'Sarah', avatar: '/avatars/regular/avatar-03.jpg' }
     ],
     attachmentsCount: 3
   },
@@ -51,14 +51,14 @@ export const initialTasks: Task[] = [
     priority: 'medium',
     status: 'todo',
     dueDate: '2026-10-18',
-    project: 'Dayflow Cloud',
+    project: 'Uni-Verse Cloud',
     checklist: [
       { id: 'c4', text: 'Backup staging DB instance', completed: true },
       { id: 'c5', text: 'Run migration script dry-run', completed: false }
     ],
     comments: [],
     assignees: [
-      { name: 'Prashant', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80' }
+      { name: 'Prashant', avatar: '/avatars/regular/avatar-01.jpg' }
     ],
     attachmentsCount: 1
   },
@@ -79,7 +79,7 @@ export const initialTasks: Task[] = [
     ],
     comments: [],
     assignees: [
-      { name: 'Prashant', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80' }
+      { name: 'Prashant', avatar: '/avatars/regular/avatar-01.jpg' }
     ],
     attachmentsCount: 2
   },
@@ -100,7 +100,7 @@ export const initialTasks: Task[] = [
     ],
     comments: [],
     assignees: [
-      { name: 'Prashant', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80' }
+      { name: 'Prashant', avatar: '/avatars/regular/avatar-01.jpg' }
     ],
     attachmentsCount: 4
   },
@@ -138,7 +138,7 @@ export const initialTasks: Task[] = [
     ],
     comments: [],
     assignees: [
-      { name: 'Prashant', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80' }
+      { name: 'Prashant', avatar: '/avatars/regular/avatar-01.jpg' }
     ],
     attachmentsCount: 1
   },
@@ -285,7 +285,7 @@ export const initialScheduleEvents: ScheduleEvent[] = [
   },
   {
     id: 'sch-4',
-    title: 'Project Development (Dayflow UI)',
+    title: 'Project Development (Uni-Verse UI)',
     category: 'project',
     startTime: '12:00 PM',
     endTime: '02:00 PM',
@@ -332,8 +332,8 @@ export const initialDeadlines: Deadline[] = [
   },
   {
     id: 'dl-2',
-    title: 'Dayflow Cloud Architecture Doc',
-    subjectOrProject: 'Dayflow Cloud',
+    title: 'Uni-Verse Cloud Architecture Doc',
+    subjectOrProject: 'Uni-Verse Cloud',
     dueDate: 'Oct 18, 2026',
     priority: 'medium',
     completed: false

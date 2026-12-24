@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { StickyNote, Plus, Search, Tag, Trash2, Edit3, Bookmark } from 'lucide-react';
+import { StickyNote, Plus, Search, Trash2, Bookmark } from 'lucide-react';
 
 interface Note {
   id: string;
@@ -34,7 +34,7 @@ const initialNotes: Note[] = [
     id: 'n-3',
     title: 'Next.js App Router Caching Rules',
     content: 'Default fetch is cached unless cache: "no-store" or export const dynamic = "force-dynamic" is specified on the route handler.',
-    tag: 'Dayflow Cloud',
+    tag: 'Uni-Verse Cloud',
     date: 'Oct 08, 2026',
     color: 'bg-pinkAccent-light border-pinkAccent-soft'
   }
@@ -62,7 +62,7 @@ export default function NotesPage() {
     setNotes([note, ...notes]);
     setNewTitle('');
     setNewContent('');
-    setShowAdd(!showAdd);
+    setShowAdd(false);
   };
 
   const handleDelete = (id: string) => {

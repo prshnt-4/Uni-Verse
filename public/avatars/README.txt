@@ -1,4 +1,4 @@
-Dayflow avatars are grouped by style:
+Uni-Verse avatars are grouped by style:
 
 - `regular/`: 48 regular profile avatars
 - `anime/`: 48 anime-style profile avatars

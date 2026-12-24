@@ -6,15 +6,11 @@ import {
   FolderKanban,
   Plus,
   CheckCircle2,
-  Clock,
   Paperclip,
   MessageSquare,
   Search,
-  Filter,
   X,
   Send,
-  MoreVertical,
-  ChevronRight,
   ArrowRight
 } from 'lucide-react';
 import { storageService } from '@/lib/storage';
@@ -30,7 +26,7 @@ export default function ProjectsPage() {
   // Add task state
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
-  const [newProject, setNewProject] = useState('Dayflow Cloud');
+  const [newProject, setNewProject] = useState('Uni-Verse Cloud');
   const [newCategory, setNewCategory] = useState<TaskCategory>('Projects');
   const [newPriority, setNewPriority] = useState<Priority>('medium');
   const [newStatus, setNewStatus] = useState<TaskStatus>('todo');
@@ -79,7 +75,7 @@ export default function ProjectsPage() {
       ],
       comments: [],
       assignees: [
-        { name: 'Prashant', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=60&auto=format&fit=crop&q=80' }
+        { name: 'Prashant', avatar: '/avatars/regular/avatar-01.jpg' }
       ],
       attachmentsCount: 1
     });
@@ -99,7 +95,7 @@ export default function ProjectsPage() {
         {
           id: `cm-${Date.now()}`,
           author: 'Prashant Kumar',
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=60&auto=format&fit=crop&q=80',
+          avatar: '/avatars/regular/avatar-01.jpg',
           text: newCommentText,
           date: 'Just now'
         }
@@ -176,7 +172,7 @@ export default function ProjectsPage() {
               className="px-3 py-2 rounded-xl border border-borderBase text-[12px] bg-white text-text-main focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
               <option value="all">All Projects</option>
-              <option value="Dayflow Cloud">Dayflow Cloud</option>
+              <option value="Uni-Verse Cloud">Uni-Verse Cloud</option>
               <option value="Academic Core">Academic Core</option>
               <option value="AI Research">AI Research</option>
               <option value="Health & Wellness">Health & Wellness</option>
@@ -240,7 +236,7 @@ export default function ProjectsPage() {
                           </span>
 
                           <span
-                            className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full uppercase ${
+                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase ${
                               task.priority === 'high'
                                 ? 'bg-pinkAccent-soft text-pinkAccent-dark'
                                 : task.priority === 'medium'

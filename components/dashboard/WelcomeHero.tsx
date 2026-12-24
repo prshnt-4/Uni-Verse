@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { CloudRain, CheckCircle2, Clock, Sparkles } from 'lucide-react';
-import { formatTimeGreeting, getCurrentTimeFormatted, getCurrentDateFormatted } from '@/lib/utils';
+import { formatTimeGreeting, getCurrentTimeFormatted } from '@/lib/utils';
 import { HeroTendingIllustration } from '../illustrations/Illustrations';
 
 interface WelcomeHeroProps {
@@ -39,7 +39,7 @@ export function WelcomeHero({
         <div className="flex flex-wrap items-center justify-between gap-3 relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-lavender text-primary text-[11px] font-semibold tracking-wide shadow-inner-soft">
             <span className="w-2 h-2 rounded-full bg-primary" />
-            <span>Dayflow Active Focus</span>
+            <span>Uni-Verse Focus</span>
           </div>
 
           <div className="text-right">

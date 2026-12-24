@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Send, Sparkles, MessageCircle } from 'lucide-react';
+import { X, Send, Sparkles } from 'lucide-react';
 import { Friend } from '@/lib/data/friends';
 import { friendsStorage, ChatMessage } from '@/lib/friendsStorage';
 import { FriendAvatar } from './FriendAvatar';
@@ -88,8 +88,8 @@ export function MessageModal({ friend, isOpen, onClose }: MessageModalProps) {
                 <div
                   className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-[12px] leading-relaxed shadow-sm ${
                     isMe
-                      ? 'bg-primary text-white rounded-br-xs'
-                      : 'bg-lavender-light text-text-main border border-borderBase/60 rounded-bl-xs'
+                      ? 'bg-primary text-white rounded-br-sm'
+                      : 'bg-lavender-light text-text-main border border-borderBase/60 rounded-bl-sm'
                   }`}
                 >
                   <p>{msg.text}</p>

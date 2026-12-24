@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 
 export const metadata: Metadata = {
-  title: 'Dayflow — Plan your day. Track your progress. Build your future.',
-  description: 'A premium productivity, study planner, daily routine and project management dashboard.',
+  title: 'Uni-Verse — Plan smarter. Build together. Grow as a community.',
+  description:
+    'Your all-in-one student platform for academic planning, tasks, projects, daily routines, peer networking, and portfolios.',
 };
 
 export default function RootLayout({
@@ -13,16 +15,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="bg-background text-text-main antialiased selection:bg-lavender selection:text-primary">
-        {children}
+      <body className="font-sans bg-background text-text-main antialiased selection:bg-lavender selection:text-primary">
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

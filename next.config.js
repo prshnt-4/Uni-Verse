@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  transpilePackages: ['tailwind-merge', 'clsx'],
+  experimental: {
+    serverComponentsExternalPackages: ['@node-rs/argon2', 'pino'],
+  },
 };
 
 module.exports = nextConfig;

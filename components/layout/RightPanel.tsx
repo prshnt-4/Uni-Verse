@@ -4,14 +4,10 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Bell,
-  CheckCircle2,
   Clock,
   Plus,
-  ChevronRight,
   BookOpen,
   Code,
-  Brain,
-  Eye,
   Calculator,
   Dumbbell,
   Check
@@ -21,6 +17,7 @@ import { ScheduleEvent, Deadline, UserProfile } from '@/types';
 import { storageService } from '@/lib/storage';
 import { AvatarImage } from '@/components/avatars/AvatarImage';
 import { initialUserProfile } from '@/lib/mockData';
+import { useAuthUser } from '@/components/providers/AuthUserContext';
 
 interface RightPanelProps {
   onEventClick?: (event: ScheduleEvent) => void;
@@ -28,10 +25,11 @@ interface RightPanelProps {
 }
 
 export function RightPanel({ onEventClick, className = '' }: RightPanelProps) {
+  const { user } = useAuthUser();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [schedule, setSchedule] = useState<ScheduleEvent[]>([]);
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
-  const [profile, setProfile] = useState<UserProfile>(initialUserProfile);
+  const [localProfile, setLocalProfile] = useState<UserProfile>(initialUserProfile);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newEventTitle, setNewEventTitle] = useState('');
   const [newEventTime, setNewEventTime] = useState('02:00 PM - 03:30 PM');
@@ -40,7 +38,14 @@ export function RightPanel({ onEventClick, className = '' }: RightPanelProps) {
   const loadData = () => {
     setSchedule(storageService.getSchedule());
     setDeadlines(storageService.getDeadlines());
-    setProfile(storageService.getProfile());
+    setLocalProfile(storageService.getProfile());
+  };
+
+  const displayProfile = {
+    name: user?.profile?.fullName || localProfile.name,
+    role: user?.profile?.roleHeadline || localProfile.role,
+    tagline: user?.profile?.tagline || localProfile.tagline,
+    avatar: user?.profile?.avatarUrl || localProfile.avatar,
   };
 
   useEffect(() => {
@@ -115,8 +120,8 @@ export function RightPanel({ onEventClick, className = '' }: RightPanelProps) {
           <div className="w-20 h-20 rounded-full p-1 bg-gradient-to-tr from-primary to-pinkAccent shadow-soft">
             <div className="w-full h-full rounded-full overflow-hidden bg-white">
               <AvatarImage
-                src={profile.avatar}
-                alt={profile.name}
+                src={displayProfile.avatar}
+                alt={displayProfile.name}
                 className="w-full h-full object-cover"
                 fallback={<div className="h-full w-full bg-lavender" />}
               />
@@ -128,13 +133,13 @@ export function RightPanel({ onEventClick, className = '' }: RightPanelProps) {
         </div>
 
         <h3 className="text-[15px] font-bold text-text-main mt-3">
-          {profile.name}
+          {displayProfile.name}
         </h3>
         <span className="text-[11px] font-semibold text-primary px-2.5 py-0.5 rounded-full bg-lavender mt-1">
-          {profile.role}
+          {displayProfile.role}
         </span>
         <p className="text-[11px] text-text-secondary mt-1.5 italic">
-          &ldquo;{profile.tagline}&rdquo;
+          &ldquo;{displayProfile.tagline}&rdquo;
         </p>
 
         <Link
@@ -254,7 +259,7 @@ export function RightPanel({ onEventClick, className = '' }: RightPanelProps) {
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-[10px] text-text-secondary">{dl.dueDate}</span>
                   <span
-                    className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold ${
+                    className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
                       dl.priority === 'high'
                         ? 'bg-pinkAccent-soft text-pinkAccent-dark'
                         : dl.priority === 'medium'

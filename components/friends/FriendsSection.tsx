@@ -48,7 +48,7 @@ export function FriendsSection({ onFriendClick, collapsed = false }: FriendsSect
           <h4 className="text-[11px] font-bold text-text-secondary tracking-wider uppercase">
             Friends
           </h4>
-          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-lavender text-primary">
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-lavender text-primary">
             {visibleFriends.length}
           </span>
         </div>

@@ -11,12 +11,11 @@ import {
   CheckCircle2,
   Clock,
   Trash2,
-  Calendar,
-  AlertCircle,
-  Tag
+  Calendar
 } from 'lucide-react';
 import { storageService } from '@/lib/storage';
 import { Task, TaskStatus, Priority, TaskCategory } from '@/types';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 type TabView = 'all' | 'today' | 'upcoming' | 'completed';
 
@@ -26,6 +25,7 @@ export default function TasksPage() {
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   // Form states
   const [title, setTitle] = useState('');
@@ -52,10 +52,14 @@ export default function TasksPage() {
   };
 
   const handleDeleteTask = (id: string) => {
-    if (confirm('Delete this task?')) {
-      storageService.deleteTask(id);
-      loadData();
-    }
+    setDeleteTargetId(id);
+  };
+
+  const confirmDeleteTask = () => {
+    if (!deleteTargetId) return;
+    storageService.deleteTask(deleteTargetId);
+    setDeleteTargetId(null);
+    loadData();
   };
 
   const handleCreateTask = (e: React.FormEvent) => {
@@ -415,6 +419,16 @@ export default function TasksPage() {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={Boolean(deleteTargetId)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetId(null);
+        }}
+        title="Delete Task"
+        description="Are you sure you want to delete this task? This action cannot be undone."
+        confirmLabel="Delete Task"
+        onConfirm={confirmDeleteTask}
+      />
     </DashboardLayout>
   );
 }

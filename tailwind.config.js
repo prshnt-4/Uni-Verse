@@ -30,6 +30,7 @@ module.exports = {
           light: '#EAF2FF',
           dark: '#4B6EB5'
         },
+        'accent-blue': '#6F91D5',
         pinkAccent: {
           soft: '#F7DCE5',
           DEFAULT: '#F3AFA5',
@@ -66,5 +67,5 @@ module.exports = {
       }
     },
   },
-  plugins: [],
+  plugins: [require("tailwindcss-animate")],
 };

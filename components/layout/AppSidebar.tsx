@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import {
   Menu,
   Search,
-  Bell,
   HelpCircle,
   FolderKanban,
   Archive,
@@ -15,6 +14,7 @@ import {
   CalendarCheck2,
   GraduationCap,
   CalendarDays,
+  StickyNote,
   ChevronDown,
   X
 } from 'lucide-react';
@@ -35,10 +35,19 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const [tasksSubmenuOpen, setTasksSubmenuOpen] = useState(true);
-  const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const quickJumpItems = [
+    { label: 'Projects & Kanban Board', href: '/projects', emoji: '📁' },
+    { label: 'Tasks Master Ledger', href: '/tasks', emoji: '✅' },
+    { label: 'Study Planner & Timetable', href: '/study', emoji: '🎓' },
+    { label: 'Study Notes & Knowledge Base', href: '/notes', emoji: '📝' },
+    { label: 'Daily Routine & Habits', href: '/routine', emoji: '🔁' },
+    { label: 'Calendar & Schedule', href: '/calendar', emoji: '📅' },
+    { label: 'Aanya Sharma (@aanya)', href: '/friends/aanya', emoji: '👤' },
+  ].filter((item) => item.label.toLowerCase().includes(searchQuery.toLowerCase()));
 
   // Submenu items under Tasks (from Reference 1)
   const taskSubItems = [
@@ -90,23 +99,11 @@ export function AppSidebar({
                 <Search className="w-4 h-4 stroke-[2]" />
               </button>
 
-              {/* Notification Bell with indicator dot */}
-              <div className="relative">
-                <button
-                  onClick={() => setShowNotificationModal(!showNotificationModal)}
-                  className="p-1.5 rounded-xl text-text-secondary hover:text-text-main hover:bg-lavender-light transition-colors"
-                  title="Notifications"
-                >
-                  <Bell className="w-4 h-4 stroke-[2]" />
-                  <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-pinkAccent" />
-                </button>
-              </div>
-
               {/* Help / Question Icon */}
               <button
                 onClick={() => setShowHelpModal(true)}
                 className="p-1.5 rounded-xl text-text-secondary hover:text-text-main hover:bg-lavender-light transition-colors"
-                title="Dayflow Shortcuts & Help"
+                title="Uni-Verse Shortcuts & Help"
               >
                 <HelpCircle className="w-4 h-4 stroke-[2]" />
               </button>
@@ -194,7 +191,7 @@ export function AppSidebar({
                       <span>{item.name}</span>
                       {item.badge && (
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${item.badgeColor}`}
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${item.badgeColor}`}
                         >
                           {item.badge}
                         </span>
@@ -295,6 +292,18 @@ export function AppSidebar({
                 <CalendarDays className="w-3.5 h-3.5 text-success" />
                 <span>Calendar</span>
               </Link>
+              <Link
+                href="/notes"
+                onClick={onCloseMobile}
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                  pathname === '/notes'
+                    ? 'text-primary font-bold bg-lavender-light'
+                    : 'text-text-secondary hover:text-text-main'
+                }`}
+              >
+                <StickyNote className="w-3.5 h-3.5 text-primary" />
+                <span>Study Notes</span>
+              </Link>
             </div>
           )}
         </div>
@@ -304,31 +313,6 @@ export function AppSidebar({
           <FriendsSection onFriendClick={onCloseMobile} collapsed={collapsed} />
         </div>
       </aside>
-
-      {/* Notifications Modal from Top Bell */}
-      {showNotificationModal && (
-        <div className="fixed inset-0 z-50 bg-text-main/10 backdrop-blur-xs flex items-start justify-start p-4 lg:pl-16 pt-16">
-          <div className="bg-white rounded-2xl w-72 p-4 shadow-float border border-borderBase animate-fade-in">
-            <div className="flex items-center justify-between pb-2 border-b border-borderBase/60">
-              <span className="text-[13px] font-bold text-text-main">Notifications</span>
-              <button
-                onClick={() => setShowNotificationModal(false)}
-                className="text-text-secondary hover:text-text-main"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="py-3 space-y-2 text-[12px]">
-              <div className="p-2 rounded-xl bg-lavender-light text-text-main">
-                🔔 <strong>Aanya</strong> completed ML Problem Set 4.
-              </div>
-              <div className="p-2 rounded-xl bg-blueAccent-soft/40 text-text-main">
-                ⚡ <strong>Rahul</strong> deployed Auth microservice.
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Quick Search Modal from Top Search */}
       {showSearchModal && (
@@ -348,31 +332,24 @@ export function AppSidebar({
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search tasks, friends, courses..."
+              placeholder="Jump to module or friend..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-borderBase text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20 mb-3"
             />
-            <div className="space-y-1 text-[12px]">
-              <Link
-                href="/projects"
-                onClick={() => setShowSearchModal(false)}
-                className="block p-2 rounded-xl hover:bg-lavender-light font-medium text-text-main"
-              >
-                📁 Projects & Kanban Board
-              </Link>
-              <Link
-                href="/friends/aanya"
-                onClick={() => setShowSearchModal(false)}
-                className="block p-2 rounded-xl hover:bg-lavender-light font-medium text-text-main"
-              >
-                👤 Aanya Sharma (@aanya)
-              </Link>
-              <Link
-                href="/study"
-                onClick={() => setShowSearchModal(false)}
-                className="block p-2 rounded-xl hover:bg-lavender-light font-medium text-text-main"
-              >
-                🎓 Study Planner & Timetable
-              </Link>
+            <div className="space-y-1 text-[12px] max-h-56 overflow-y-auto">
+              {quickJumpItems.length === 0 ? (
+                <p className="p-2 text-text-muted text-center">No matching views found.</p>
+              ) : (
+                quickJumpItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setShowSearchModal(false)}
+                    className="block p-2 rounded-xl hover:bg-lavender-light font-medium text-text-main"
+                  >
+                    {item.emoji} {item.label}
+                  </Link>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -383,7 +360,7 @@ export function AppSidebar({
         <div className="fixed inset-0 z-50 bg-text-main/20 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-float border border-borderBase animate-fade-in">
             <div className="flex items-center justify-between pb-3 border-b border-borderBase/60">
-              <span className="text-[14px] font-bold text-text-main">Dayflow Quick Guide</span>
+              <span className="text-[14px] font-bold text-text-main">Uni-Verse Quick Guide</span>
               <button
                 onClick={() => setShowHelpModal(false)}
                 className="text-text-secondary hover:text-text-main"

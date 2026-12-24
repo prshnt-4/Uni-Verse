@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ChevronRight, FileText, User, Sparkles } from 'lucide-react';
+import { ChevronRight, FileText } from 'lucide-react';
 import { Subject } from '@/types';
 
 interface ClassCardsProps {
@@ -76,12 +76,12 @@ export function ClassCards({ subjects }: ClassCardsProps) {
                 {/* Avatar Stack like Reference 2 */}
                 <div className="flex items-center -space-x-1.5 mt-2.5">
                   <img
-                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=60&auto=format&fit=crop&q=80"
+                    src="/avatars/regular/avatar-03.jpg"
                     alt="Member"
                     className="w-5 h-5 rounded-full ring-2 ring-white/60 object-cover"
                   />
                   <img
-                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&auto=format&fit=crop&q=80"
+                    src="/avatars/anime/anime-avatar-04.jpg"
                     alt="Member"
                     className="w-5 h-5 rounded-full ring-2 ring-white/60 object-cover"
                   />

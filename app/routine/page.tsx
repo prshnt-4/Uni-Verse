@@ -6,19 +6,17 @@ import {
   CalendarCheck2,
   Plus,
   Flame,
-  CheckCircle2,
   Clock,
   Trash2,
   Sun,
   BookOpen,
   Dumbbell,
   Moon,
-  Filter,
-  Sparkles,
   Check
 } from 'lucide-react';
 import { storageService } from '@/lib/storage';
 import { RoutineItem, RoutineCategory } from '@/types';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 export default function RoutinePage() {
   const [routines, setRoutines] = useState<RoutineItem[]>([]);
@@ -27,6 +25,7 @@ export default function RoutinePage() {
   const [newTitle, setNewTitle] = useState('');
   const [newTime, setNewTime] = useState('08:00 AM');
   const [newCategory, setNewCategory] = useState<RoutineCategory>('morning');
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const loadData = () => {
     setRoutines(storageService.getRoutines());
@@ -46,10 +45,14 @@ export default function RoutinePage() {
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (confirm('Delete this routine step?')) {
-      storageService.deleteRoutine(id);
-      loadData();
-    }
+    setDeleteTargetId(id);
+  };
+
+  const confirmDeleteRoutine = () => {
+    if (!deleteTargetId) return;
+    storageService.deleteRoutine(deleteTargetId);
+    setDeleteTargetId(null);
+    loadData();
   };
 
   const handleAdd = (e: React.FormEvent) => {
@@ -329,6 +332,16 @@ export default function RoutinePage() {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={Boolean(deleteTargetId)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetId(null);
+        }}
+        title="Delete Routine Item"
+        description="Remove this habit from your daily routine checklist?"
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteRoutine}
+      />
     </DashboardLayout>
   );
 }

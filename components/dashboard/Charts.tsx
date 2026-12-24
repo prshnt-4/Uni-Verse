@@ -5,8 +5,6 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -22,7 +20,6 @@ import {
   studyHoursDistribution,
   taskCategoryDistribution
 } from '@/lib/mockData';
-import { Clock, TrendingUp, Sparkles, CheckCircle2 } from 'lucide-react';
 
 // Custom Tooltip for Productivity Overview
 const CustomOverviewTooltip = ({ active, payload, label }: any) => {
@@ -217,7 +214,7 @@ export function WeeklyProgressCard() {
           <circle
             cx="64"
             cy="64"
-            r="42"
+            r="40"
             stroke="#F1F0F6"
             strokeWidth="10"
             fill="transparent"
@@ -226,7 +223,7 @@ export function WeeklyProgressCard() {
           <circle
             cx="64"
             cy="64"
-            r="42"
+            r="40"
             stroke="#6255A5"
             strokeWidth="10"
             fill="transparent"

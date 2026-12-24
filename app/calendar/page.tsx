@@ -8,11 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  BookOpen,
-  Check,
-  CheckCircle2,
-  Calendar,
-  Sparkles
+  Check
 } from 'lucide-react';
 import { storageService } from '@/lib/storage';
 import { ScheduleEvent } from '@/types';

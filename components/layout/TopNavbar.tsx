@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Search,
   Bell,
@@ -10,15 +11,15 @@ import {
   Sliders,
   LogOut,
   RotateCcw,
-  CheckCircle2,
   Clock,
   Sparkles
 } from 'lucide-react';
 import { getCurrentDateFormatted } from '@/lib/utils';
 import { storageService } from '@/lib/storage';
-import { UserProfile } from '@/types';
 import { AvatarImage } from '@/components/avatars/AvatarImage';
-import { initialUserProfile } from '@/lib/mockData';
+import { useAuthUser } from '@/components/providers/AuthUserContext';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/ToastProvider';
 
 interface TopNavbarProps {
   onOpenMobileSidebar: () => void;
@@ -29,23 +30,36 @@ interface TopNavbarProps {
 export function TopNavbar({
   onOpenMobileSidebar,
   searchQuery = '',
-  onSearchChange
+  onSearchChange,
 }: TopNavbarProps) {
+  const router = useRouter();
+  const { user } = useAuthUser();
+  const { toast } = useToast();
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [profile, setProfile] = useState<UserProfile>(initialUserProfile);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [localFallback, setLocalFallback] = useState(() => storageService.getProfile());
   const currentDate = getCurrentDateFormatted();
 
   useEffect(() => {
-    const syncProfile = () => setProfile(storageService.getProfile());
+    const syncProfile = () => setLocalFallback(storageService.getProfile());
     syncProfile();
     window.addEventListener('dayflow-sync', syncProfile);
     return () => window.removeEventListener('dayflow-sync', syncProfile);
   }, []);
 
-  const handleResetData = () => {
-    if (confirm('Reset Dayflow demo data to initial sample values?')) {
-      storageService.resetToDefaults();
+  const displayName = user?.profile?.fullName || localFallback.name;
+  const displayRole = user?.profile?.roleHeadline || localFallback.role;
+  const displayAvatar = user?.profile?.avatarUrl || localFallback.avatar;
+
+  const handleLogout = async () => {
+    setProfileOpen(false);
+    try {
+      await fetch('/api/v1/auth/logout', { method: 'POST' });
+      router.push('/login');
+      router.refresh();
+    } catch {
+      toast({ title: 'Sign out failed', variant: 'error' });
     }
   };
 
@@ -77,7 +91,6 @@ export function TopNavbar({
 
       {/* Right: Date, Notifications, Profile */}
       <div className="flex items-center gap-3">
-        {/* Date Display (Desktop) */}
         <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/70 border border-borderBase/60 text-[12px] font-medium text-text-secondary shadow-soft">
           <Clock className="w-3.5 h-3.5 text-primary" />
           <span>{currentDate}</span>
@@ -103,7 +116,7 @@ export function TopNavbar({
               <div className="flex items-center justify-between pb-2 border-b border-borderBase/60 px-2">
                 <span className="text-[13px] font-bold text-text-main">Notifications</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-lavender text-primary font-bold">
-                  2 New
+                  Preview
                 </span>
               </div>
               <div className="divide-y divide-borderBase/40 mt-1 max-h-64 overflow-y-auto">
@@ -114,9 +127,11 @@ export function TopNavbar({
                     </div>
                     <div>
                       <p className="text-[12px] font-medium text-text-main">
-                        Calculus Session starting at 07:30 AM
+                        Welcome to Uni-Verse{user?.profile?.fullName ? `, ${user.profile.fullName.split(' ')[0]}` : ''}!
                       </p>
-                      <p className="text-[10px] text-text-muted mt-0.5">In 20 minutes</p>
+                      <p className="text-[10px] text-text-muted mt-0.5">
+                        Real-time notifications launch in Phase 7
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -128,9 +143,9 @@ export function TopNavbar({
                     </div>
                     <div>
                       <p className="text-[12px] font-medium text-text-main">
-                        Weekly streak milestone: 14 days active!
+                        Account secured with PostgreSQL sessions
                       </p>
-                      <p className="text-[10px] text-text-muted mt-0.5">2 hours ago</p>
+                      <p className="text-[10px] text-text-muted mt-0.5">Phase 1 active</p>
                     </div>
                   </div>
                 </div>
@@ -150,22 +165,24 @@ export function TopNavbar({
           >
             <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-lavender">
               <AvatarImage
-                src={profile.avatar}
-                alt={profile.name}
+                src={displayAvatar}
+                alt={displayName}
                 className="w-full h-full object-cover"
                 fallback={<div className="h-full w-full bg-lavender" />}
               />
             </div>
             <span className="hidden sm:inline-block text-[13px] font-semibold text-text-main">
-              {profile.name.split(' ')[0]}
+              {displayName.split(' ')[0]}
             </span>
           </button>
 
           {profileOpen && (
             <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-borderBase shadow-float p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="p-2.5 border-b border-borderBase/60">
-                <p className="text-[13px] font-bold text-text-main">{profile.name}</p>
-                <p className="text-[11px] text-text-secondary">{profile.role}</p>
+                <p className="text-[13px] font-bold text-text-main truncate">{displayName}</p>
+                <p className="text-[11px] text-text-secondary truncate">
+                  {user ? `@${user.username} • ${displayRole}` : displayRole}
+                </p>
               </div>
               <div className="pt-1 space-y-0.5">
                 <Link
@@ -185,17 +202,36 @@ export function TopNavbar({
                   <span>Preferences</span>
                 </Link>
                 <button
-                  onClick={handleResetData}
+                  onClick={() => {
+                    setProfileOpen(false);
+                    setResetConfirmOpen(true);
+                  }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-medium text-text-secondary hover:text-text-main hover:bg-lavender-light transition-colors text-left"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-pinkAccent" />
-                  <span>Reset Demo Data</span>
+                  <span>Reset Local Cache</span>
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-bold text-pinkAccent-dark hover:bg-pinkAccent-soft/50 transition-colors text-left"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
                 </button>
               </div>
             </div>
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        onOpenChange={setResetConfirmOpen}
+        title="Reset Local Demo Cache"
+        description="Reset local browser demo data (tasks, routines, schedule cache) back to sample defaults? Your PostgreSQL profile remains safe."
+        confirmLabel="Reset Cache"
+        onConfirm={() => storageService.resetToDefaults()}
+      />
     </header>
   );
 }

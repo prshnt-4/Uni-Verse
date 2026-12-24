@@ -17,6 +17,9 @@ dist/
 .env.*
 !.env.example
 
+# Local uploads
+public/uploads/
+
 # Debug logs
 npm-debug.log*
 yarn-debug.log*

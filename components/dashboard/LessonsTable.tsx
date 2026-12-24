@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ChevronRight, Download, CheckCircle2, Clock } from 'lucide-react';
+import { useToast } from '@/components/ui/ToastProvider';
 
 interface LessonRow {
   id: string;
@@ -41,6 +42,7 @@ const lessonsData: LessonRow[] = [
 ];
 
 export function LessonsTable() {
+  const { toast } = useToast();
   return (
     <div className="bg-white rounded-2xl md:rounded-[26px] p-5 sm:p-6 border border-borderBase/80 shadow-soft">
       <div className="flex items-center justify-between mb-4">
@@ -84,12 +86,12 @@ export function LessonsTable() {
                 <td className="py-3">
                   <div className="flex items-center -space-x-1.5">
                     <img
-                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=50&auto=format&fit=crop&q=80"
+                      src="/avatars/regular/avatar-03.jpg"
                       alt="Student"
                       className="w-5 h-5 rounded-full ring-2 ring-white object-cover"
                     />
                     <img
-                      src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=50&auto=format&fit=crop&q=80"
+                      src="/avatars/anime/anime-avatar-04.jpg"
                       alt="Student"
                       className="w-5 h-5 rounded-full ring-2 ring-white object-cover"
                     />
@@ -103,7 +105,13 @@ export function LessonsTable() {
                 </td>
                 <td className="py-3">
                   <button
-                    onClick={() => alert(`Downloading slides & notes for ${row.className}`)}
+                    onClick={() =>
+                      toast({
+                        title: 'Material download coming in Phase 2',
+                        description: `Course attachments for ${row.className} will download via presigned storage.`,
+                        variant: 'info',
+                      })
+                    }
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blueAccent-soft/70 hover:bg-blueAccent-soft text-blueAccent-dark font-medium text-[11px] transition-colors"
                   >
                     <Download className="w-3 h-3" />

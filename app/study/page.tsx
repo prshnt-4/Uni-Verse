@@ -5,15 +5,8 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import {
   GraduationCap,
   Plus,
-  BookOpen,
-  Calendar,
   Clock,
   CheckCircle2,
-  FileText,
-  AlertCircle,
-  TrendingUp,
-  Sparkles,
-  ChevronRight,
   Filter
 } from 'lucide-react';
 import { storageService } from '@/lib/storage';

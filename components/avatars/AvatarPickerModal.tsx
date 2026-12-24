@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Upload, X, Loader2 } from 'lucide-react';
 import {
   AVATAR_CATEGORIES,
   AVATARS,
@@ -9,6 +9,7 @@ import {
   getAvatarsByCategory,
 } from '@/lib/data/avatars';
 import { AvatarImage } from './AvatarImage';
+import { useToast } from '@/components/ui/ToastProvider';
 
 interface AvatarPickerModalProps {
   isOpen: boolean;
@@ -23,8 +24,11 @@ export function AvatarPickerModal({
   onSave,
   onClose,
 }: AvatarPickerModalProps) {
+  const { toast } = useToast();
   const [category, setCategory] = useState<AvatarCategory>('regular');
   const [draftAvatar, setDraftAvatar] = useState(selectedAvatar);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const avatars = getAvatarsByCategory(category);
   const selectedImage = AVATARS.find((avatar) => avatar.src === draftAvatar);
   const previewAlt = selectedImage?.alt ?? 'Selected profile avatar';
@@ -45,6 +49,53 @@ export function AvatarPickerModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const presignRes = await fetch('/api/v1/uploads/presign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mimeType: file.type,
+          byteSize: file.size,
+        }),
+      });
+      const presignData = await presignRes.json();
+      if (!presignRes.ok) {
+        throw new Error(presignData?.error?.message || 'Unable to prepare avatar upload');
+      }
+
+      const uploadRes = await fetch(presignData.uploadUrl, {
+        method: presignData.method || 'PUT',
+        headers: presignData.headers || { 'Content-Type': file.type },
+        body: file,
+      });
+
+      if (!uploadRes.ok) {
+        throw new Error('Failed to upload image file');
+      }
+
+      setDraftAvatar(presignData.publicUrl);
+      toast({
+        title: 'Custom avatar uploaded',
+        description: 'Click Save Avatar to apply it to your profile.',
+        variant: 'success',
+      });
+    } catch (err) {
+      toast({
+        title: 'Upload failed',
+        description: err instanceof Error ? err.message : 'Could not upload avatar.',
+        variant: 'error',
+      });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -67,17 +118,39 @@ export function AvatarPickerModal({
               Choose Your Avatar
             </h2>
             <p className="mt-1 text-[12px] text-text-secondary">
-              Pick an avatar that represents you.
+              Pick from 144 curated avatars or upload your own photo (JPEG/PNG/WebP, max 5MB).
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close avatar selection"
-            className="rounded-xl p-2 text-text-secondary transition-colors hover:bg-lavender-light hover:text-text-main"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-lavender px-3 py-2 text-[11px] font-bold text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-60"
+            >
+              {uploading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
+              <span>{uploading ? 'Uploading...' : 'Upload Photo'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close avatar selection"
+              className="rounded-xl p-2 text-text-secondary transition-colors hover:bg-lavender-light hover:text-text-main"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col">
