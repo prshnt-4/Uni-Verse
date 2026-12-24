@@ -2,57 +2,51 @@
 
 **Plan smarter. Build together. Grow as a community.**
 
-Uni-Verse is an AI-powered student platform designed to bring academic organization, project management, peer networking, achievement sharing, and collaboration together in one place. It aims to help students manage their daily activities, stay organized, connect with like-minded peers, and make the most of their university experience.
+Uni-Verse is a full-stack student platform built with Next.js 14, TypeScript, Tailwind CSS, and PostgreSQL/Prisma, designed to unify academic organization, productivity tracking, project collaboration, peer networking, achievement portfolios, and AI-assisted study planning in one workspace.
 
 ---
 
 ## 🌟 Overview
 
-University life involves balancing academics, personal projects, deadlines, extracurricular activities, and professional growth. Managing these responsibilities across multiple platforms can become overwhelming.
+University life involves balancing coursework, deadlines, personal routines, side projects, peer collaboration, and career growth across fragmented tools. **Uni-Verse** brings these workflows into a connected student ecosystem.
 
-**Uni-Verse aims to simplify this experience** by providing a unified digital space where students can organize their work, collaborate with peers, showcase their achievements, and explore AI-powered productivity features.
-
-Whether you are working on a college assignment, building a project, learning a new skill, or connecting with fellow students, Uni-Verse is designed to make your academic journey more organized and collaborative.
-
-### 🎯 Our Mission
-
-To create a connected student ecosystem that makes academic life more productive, collaborative, and engaging.
+### 🎯 Mission
+To create a connected student ecosystem that makes academic life more productive, collaborative, and verifiable.
 
 ---
 
-## ✨ Key Features
+## 📌 Current Implementation Status
 
-### 📅 Student Productivity
-- Organize daily activities and academic responsibilities.
-- Keep important tasks and projects organized.
-- Improve time management and productivity.
+Uni-Verse is being developed incrementally following the 10-phase architecture blueprint in [`docs/`](docs/):
 
-### 📂 Project Organization
-- Manage personal and academic projects.
-- Keep project-related information organized.
-- Support collaboration on ideas and student initiatives.
+### ✅ Implemented (Phase 0 & Phase 1)
+- **Authentication & Security:** Email/password registration and login with **Argon2id** hashing, email verification, password reset (revoking active sessions), database-backed `HttpOnly` sessions (`AccountSession`), Next.js `middleware.ts` route protection, sliding-window rate limiting, and optional Google/GitHub OAuth 2.0.
+- **Database & Seed Catalog:** PostgreSQL + Prisma schema (`prisma/schema.prisma`) with initial migrations and seed catalog (`8` universities with departments and `23` canonical skills).
+- **Student Onboarding & Profile Management:** Multi-step `/onboarding` wizard, cloud-persisted `/settings` profile editor, `144` bundled avatars plus custom image upload (Cloudflare R2 presigned URLs or local signed fallback), and university email domain verification.
+- **Local Workspace Import Bridge:** One-time idempotent snapshot import (`POST /api/v1/import/local-snapshot`) migrating legacy `dayflow_*` browser storage into PostgreSQL.
+- **Engineering Foundation & Observability:** Zod environment validation, `pino` redacted structured logging, `GET /api/health` readiness probe, accessible Radix UI confirmation dialogs, toast notifications, global error/loading/404 boundaries, ESLint, and Vitest unit + component + PostgreSQL integration tests.
 
-### 🤝 Peer Networking
-- Connect with fellow students.
-- Discover opportunities to collaborate.
-- Encourage knowledge sharing and community engagement.
+### 🚧 UI Prototypes (Client-Side Demo Pending Phases 2–8)
+- **Personal Productivity & Academics UI:** Dashboard KPIs/charts, `/tasks`, `/projects` Kanban, `/routine`, `/study`, `/calendar`, and `/notes` currently operate on client-side demo state / `localStorage` until Phase 2 wires them to PostgreSQL.
+- **Social & AI Roadmap Modules:** `/friends/[username]` renders static sample peer profiles and browser-local demo chat until Phases 3–7 implement multi-user collaboration, communities, portfolios, real-time messaging, and the AI Student Assistant.
 
-### 🏆 Achievement Showcase
-- Share academic and extracurricular accomplishments.
-- Showcase projects, skills, and milestones.
-- Encourage peer recognition and professional growth.
+---
 
-### 🤖 AI-Powered Experience
-- Build toward intelligent assistance for student productivity.
-- Explore opportunities for personalized recommendations and smarter workflows.
-- Integrate AI capabilities to improve the student experience.
+## 📚 Architecture & Planning Blueprint
 
-### 🎨 Modern User Interface
-- Clean, modern, and responsive interface.
-- Reusable UI components for maintainable development.
-- Modern web technologies for a smooth user experience.
+Full reverse engineering, architecture, database schema, and roadmap specifications live in [`docs/`](docs/):
 
-*Note: These sections describe the project's goals and intended capabilities. Availability depends on the features implemented in the current version.*
+| Document | Contents |
+|---|---|
+| [01-Product-Understanding.md](docs/01-Product-Understanding.md) | Core concept, problem statement, Dayflow-to-Uni-Verse audit, product vision |
+| [02-Repository-Audit.md](docs/02-Repository-Audit.md) | Recursive codebase audit, data flow trace, technical debt inventory |
+| [03-Complete-Feature-Map.md](docs/03-Complete-Feature-Map.md) | Existing feature inventory, 9 future product modules (including 14 AI workflows), 15 user journeys |
+| [04-System-Architecture.md](docs/04-System-Architecture.md) | 12-layer system architecture, tech stack evaluation, 7 Mermaid diagrams |
+| [05-Database-Design.md](docs/05-Database-Design.md) | 33+ entity specifications, validation/access rules, full Mermaid `erDiagram` |
+| [06-Development-Roadmap.md](docs/06-Development-Roadmap.md) | Sequential Phase 0–9 implementation plans, acceptance criteria, testing gates |
+| [07-Master-Backlog.md](docs/07-Master-Backlog.md) | 64 prioritized backlog items (`UV-001`–`UV-064`), release slices, risk register |
+| [08-Security-and-Testing.md](docs/08-Security-and-Testing.md) | 7-role RBAC matrix, 21 security/privacy controls (MVP vs. Production), test pyramid |
+| [ci-workflow.example.yml](docs/ci-workflow.example.yml) | Reference GitHub Actions CI workflow (copy to `.github/workflows/ci.yml`) |
 
 ---
 
@@ -60,70 +54,90 @@ To create a connected student ecosystem that makes academic life more productive
 
 | Technology | Purpose |
 |---|---|
-| [Next.js](https://nextjs.org/) | React framework and application routing |
-| [React](https://react.dev/) | Component-based user interface |
-| [TypeScript](https://www.typescriptlang.org/) | Static typing and maintainable code |
-| [Tailwind CSS](https://tailwindcss.com/) | Utility-first styling |
-| [Framer Motion](https://motion.dev/) | UI animations and transitions |
-| [Lucide React](https://lucide.dev/) | Icons and visual elements |
-| [Recharts](https://recharts.org/) | Data visualization components |
-| [Node.js](https://nodejs.org/) | JavaScript runtime for development tools |
-| npm | Package management |
+| [Next.js 14](https://nextjs.org/) | App Router, SSR/RSC, API routes, Edge/route middleware |
+| [React 18](https://react.dev/) & [TypeScript](https://www.typescriptlang.org/) | Type-safe UI components and server services |
+| [Tailwind CSS](https://tailwindcss.com/) & [Radix UI](https://www.radix-ui.com/) | Utility-first pastel design system, animations, accessible dialogs |
+| [PostgreSQL](https://www.postgresql.org/) & [Prisma ORM](https://www.prisma.io/) | Relational persistence, migrations, and seeding |
+| [Argon2 (`@node-rs/argon2`)](https://github.com/napi-rs/node-rs) & [Zod](https://zod.dev/) | Memory-hard password hashing and strict runtime schema validation |
+| [Pino](https://getpino.io/) | Structured JSON logging with sensitive-field redaction |
+| [AWS SDK S3](https://aws.amazon.com/sdk-for-javascript/) | Presigned avatar/file uploads for Cloudflare R2 or S3 (with local dev fallback) |
+| [Recharts](https://recharts.org/) & [Lucide React](https://lucide.dev/) | Productivity charts and UI iconography |
+| [Vitest](https://vitest.dev/) & [Testing Library](https://testing-library.com/) | Unit, component, and PostgreSQL API integration testing |
 
 ---
 
 ## 📁 Project Structure
 
-The repository is organized into the following main directories:
-
 ```text
 Uni-Verse/
-├── app/                  # Application pages and layouts
-├── components/           # Reusable UI components
-├── lib/                  # Shared utilities and helpers
-├── public/
-│   └── avatars/          # Public avatar assets
-├── types/                # TypeScript type definitions
-├── .gitignore
-├── next.config.js        # Next.js configuration
-├── package.json          # Dependencies and scripts
-├── package-lock.json     # Dependency lockfile
-├── postcss.config.js     # PostCSS configuration
-├── tailwind.config.js    # Tailwind CSS configuration
-├── tsconfig.json         # TypeScript configuration
-└── README.md
+├── app/
+│   ├── api/
+│   │   ├── health/                  # GET /api/health DB & service check
+│   │   └── v1/                      # Auth, OAuth, /me, catalog, uploads, local-snapshot import
+│   ├── (auth)/                      # /login, /register, /verify-email, /forgot-password, /reset-password
+│   ├── onboarding/                  # 3-step student onboarding wizard
+│   ├── friends/[username]/          # Peer profile showcase (static demo data)
+│   ├── analytics/, calendar/, notes/, projects/, routine/, settings/, study/, tasks/
+│   ├── error.tsx, loading.tsx, not-found.tsx, layout.tsx, page.tsx
+├── components/
+│   ├── auth/, avatars/, calendar/, dashboard/, friends/, illustrations/, layout/, providers/, ui/
+├── docs/                            # Complete architecture, DB design, roadmap & backlog docs
+├── lib/
+│   ├── auth/                        # Argon2id password hashing, opaque tokens, DB sessions
+│   ├── data/                        # Bundled 144 avatar metadata & sample friend profiles
+│   ├── services/                    # Auth, profile, and localStorage import services
+│   ├── validations/                 # Zod request/form validation schemas
+│   └── db.ts, env.ts, email.ts, logger.ts, rate-limit.ts, storage-provider.ts
+├── prisma/
+│   ├── schema.prisma                # PostgreSQL schema
+│   ├── migrations/                  # Prisma migration history
+│   └── seed.ts                      # Universities, departments, and canonical skills seed
+├── public/avatars/                  # 144 bundled JPG avatars (regular, anime, japanese-anime)
+├── tests/                           # Vitest unit, component, and PostgreSQL integration suites
+├── middleware.ts                    # Cookie-based route protection
+├── .env.example                     # Environment variable template
+├── .eslintrc.json                   # Next.js ESLint configuration
+├── vitest.config.ts                 # Vitest configuration
+└── package.json
 ```
 
 ---
 
 ## 🚀 Getting Started
 
-Follow these steps to run Uni-Verse locally.
-
 ### Prerequisites
+- [Node.js](https://nodejs.org/) (v20+ recommended) & npm
+- [PostgreSQL](https://www.postgresql.org/) (v15+ running locally, or a hosted Neon/Supabase URL)
+- [Git](https://git-scm.com/)
 
-Make sure you have the following installed:
-
-- [Node.js](https://nodejs.org/) — compatible with Next.js 14.
-- npm — included with Node.js.
-- [Git](https://git-scm.com/) — for cloning the repository.
-
-### 1. Clone the Repository
+### 1. Clone and Install Dependencies
 
 ```bash
 git clone https://github.com/prshnt-4/Uni-Verse.git
-```
-
-### 2. Navigate to the Project Directory
-
-```bash
 cd Uni-Verse
+npm install
 ```
 
-### 3. Install Dependencies
+### 2. Configure Environment Variables
 
 ```bash
-npm install
+cp .env.example .env
+```
+
+Update `.env` with your PostgreSQL `DATABASE_URL` and a 32+ character `AUTH_SECRET`:
+
+```bash
+openssl rand -hex 32
+```
+
+> **Local Dev Convenience:** When `RESEND_API_KEY`, `REDIS_URL`, and `R2_*` variables are omitted in development, Uni-Verse automatically uses safe dev adapters: verification/password-reset links appear in server logs and UI dev preview banners, rate limiting uses an in-memory sliding window, and custom avatar uploads store locally under `public/uploads/`.
+
+### 3. Run Database Migrations & Seed Catalog
+
+```bash
+createdb universe_dev
+npm run db:migrate
+npm run db:seed
 ```
 
 ### 4. Start the Development Server
@@ -132,45 +146,42 @@ npm install
 npm run dev
 ```
 
-### 5. Open the Application
-
-Visit the following URL in your browser:
-
-```text
-http://localhost:3000
-```
-
-You should now be able to explore the application locally.
+Visit [http://localhost:3000](http://localhost:3000) — unauthenticated requests redirect to `/login`, where you can register a new student account, verify your email, and complete onboarding.
 
 ---
 
 ## 📜 Available Scripts
 
-The following scripts are defined in `package.json`:
-
 | Command | Description |
 |---|---|
-| `npm run dev` | Starts the development server |
-| `npm run build` | Creates a production build |
+| `npm run dev` | Starts the Next.js development server |
+| `npm run build` | Creates an optimized production build |
 | `npm run start` | Starts the production server |
-| `npm run lint` | Runs the configured Next.js lint command |
+| `npm run lint` | Runs Next.js ESLint checks |
+| `npm run typecheck` | Runs TypeScript strict checking (`tsc --noEmit`) |
+| `npm test` | Runs Vitest unit, component, and PostgreSQL integration tests |
+| `npm run test:watch` | Runs Vitest in watch mode |
+| `npm run db:generate` | Generates Prisma Client |
+| `npm run db:migrate` | Runs Prisma development migrations |
+| `npm run db:push` | Pushes Prisma schema without creating a migration |
+| `npm run db:seed` | Seeds universities, departments, and skills via `tsx prisma/seed.ts` |
 
 ---
 
-## 🔮 Future Enhancements
+## 🗺️ Development Roadmap
 
-Potential areas for expanding the Uni-Verse ecosystem include:
+See [docs/06-Development-Roadmap.md](docs/06-Development-Roadmap.md) for full acceptance criteria and technical breakdown:
 
-- [ ] **AI Student Assistant:** Personalized assistance for academic tasks and productivity.
-- [ ] **Smart Task Management:** Deadline tracking, reminders, and priority-based planning.
-- [ ] **Project Collaboration:** Shared workspaces, team assignments, and project updates.
-- [ ] **Student Community:** Interest-based groups, discussions, and peer learning.
-- [ ] **Achievement Profiles:** Student portfolios highlighting projects, skills, and accomplishments.
-- [ ] **Personalized Recommendations:** Suggestions for projects, learning resources, and collaboration opportunities.
-- [ ] **Notifications:** Timely updates for tasks, projects, and community activities.
-- [ ] **Authentication and Profiles:** Secure sign-in and personalized student accounts.
-
-These are proposed enhancements, not a guarantee that each feature is currently implemented.
+- [x] **Phase 0:** Repository Audit Cleanup, Design System Repair, Accessible Primitives & Test Harness
+- [x] **Phase 1:** Core Platform Infrastructure (PostgreSQL/Prisma, Auth, Sessions, Onboarding, Profiles, Uploads)
+- [ ] **Phase 2:** Academic & Productivity Core (Subjects, Master Tasks, Personal Kanban, Routines, Dynamic Calendar, Notes)
+- [ ] **Phase 3:** Project & Team Collaboration (Teams, Invitations, Multi-Role RBAC, @Mentions, Shared Workspace)
+- [ ] **Phase 4:** Student Social Ecosystem (Discovery, Friends/Following, Feeds, Communities, Moderation)
+- [ ] **Phase 5:** Achievement & Portfolio System (Achievements, Certifications, Skill Endorsements, `/u/[username]`)
+- [ ] **Phase 6:** AI-Powered Student Assistant (Deterministic Scheduling/Risk + `pgvector` Search + Grounded Planners)
+- [ ] **Phase 7:** Real-Time Communication & Notifications (WebSocket DMs, Project Channels, Presence, Email Digests)
+- [ ] **Phase 8:** Advanced Analytics & Personalization (Multi-Range Reports, Custom Goals, Themes, Accessibility)
+- [ ] **Phase 9:** Security Hardening, Compliance (Export/Deletion), Performance & Production Release
 
 ---
 
@@ -178,45 +189,15 @@ These are proposed enhancements, not a guarantee that each feature is currently 
 
 Contributions, suggestions, and feedback are welcome!
 
-To contribute:
-
-1. Fork the repository.
-2. Create a feature branch.
-
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-3. Make your changes and test them locally.
-4. Commit your changes.
-
-   ```bash
-   git commit -m "Add: describe your feature"
-   ```
-
-5. Push the branch to your fork.
-
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-6. Open a Pull Request describing your changes.
-
-Please keep contributions focused, follow the existing project conventions, and provide clear descriptions of any changes.
+1. Fork the repository and create a feature branch (`git checkout -b feat/your-feature`).
+2. Follow the architecture and conventions documented in [`docs/`](docs/).
+3. Run `npm run typecheck && npm run lint && npm test && npm run build` before opening a Pull Request.
 
 ---
 
 ## 📄 License
 
-No license has been specified in this README. Before distributing or reusing the project, check the repository for a `LICENSE` file and add the appropriate license information.
-
----
-
-## 🌍 Project Links
-
-- **GitHub Repository:** [prshnt-4/Uni-Verse](https://github.com/prshnt-4/Uni-Verse)
-- **Issues and Feedback:** [Report an issue](https://github.com/prshnt-4/Uni-Verse/issues)
-- **Pull Requests:** [Contribute to Uni-Verse](https://github.com/prshnt-4/Uni-Verse/pulls)
+No license has been specified in this repository yet. Before distributing or reusing the project, add a `LICENSE` file if needed.
 
 ---
 
